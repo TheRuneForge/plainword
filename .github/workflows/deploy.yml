@@ -77,4 +77,4 @@ jobs:
         if: (success() || failure()) && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && hashFiles('junit.xml') != ''
         env:
           MERGIFY_TEST_EXIT_CODE: ${{ steps.tests.outcome == 'success' && '0' || '1' }}
-        run: pipx run --spec mergify-cli==2026.11.22 mergify ci junit-process junit.xml
+        run: pipx run --spec mergify-cli==2026.11.22 mergify ci junit-process --test-exit-code "$MERGIFY_TEST_EXIT_CODE" junit.xml
