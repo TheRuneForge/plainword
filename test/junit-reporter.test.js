@@ -132,19 +132,18 @@ test("passes", () => {});
   ].sort());
   assert.equal(new Set(identities).size, identities.length);
   assert.doesNotMatch(xml, /classname="test"/);
-  assert.doesNotMatch(xml, /file="\//, "file attributes are relative, not machine specific");
 });
 
 test("qualifyTestcases keeps escaping valid and leaves other lines alone", () => {
   const lines = [
     '\t<testsuite name="a&amp;b.test.js" time="1">',
-    '\t\t<testcase name="x &quot;y&quot;" time="0.1" classname="test" file="' + join(process.cwd(), "a&amp;b.test.js") + '"/>',
+    '\t\t<testcase name="x &quot;y&quot;" time="0.1" classname="test" file="/x/a&amp;b.test.js"/>',
     "\t</testsuite>",
     "\t<!-- tests 1 -->",
   ];
   assert.deepEqual(qualifyTestcases(lines), [
     lines[0],
-    '\t\t<testcase name="x &quot;y&quot;" time="0.1" classname="a&amp;b.test.js" file="a&amp;b.test.js"/>',
+    '\t\t<testcase name="x &quot;y&quot;" time="0.1" classname="a&amp;b.test.js" file="/x/a&amp;b.test.js"/>',
     lines[2],
     lines[3],
   ]);

@@ -59,19 +59,14 @@ export async function* groupByFile(source) {
   if (open) yield closingEvent(open);
 }
 
-const xmlUnescape = (text) =>
-  text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&");
-const xmlEscape = (text) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
 const SUITE_OPEN = /^(\s*)<testsuite name="([^"]*)"/;
 const SUITE_CLOSE = /^\s*<\/testsuite>/;
-const TESTCASE = /^(\s*<testcase name="[^"]*" time="[^"]*") classname="[^"]*"( file="([^"]*)")?/;
+const TESTCASE = /^(\s*<testcase name="[^"]*" time="[^"]*") classname="[^"]*"/;
 // Mergify identifies a test by classname plus name. Node reports the innermost
 // describe name (or "test") as classname, so same-named tests in different files
 // or describe blocks collide. Rewrites each testcase line so its classname is the
-// full path of enclosing suites ("file > describe > describe"), and its file
-// attribute relative to the working directory like the file suite's name.
+// full path of enclosing suites ("file > describe > describe"). Suite names are
+// copied as already escaped, never decoded.
 export function qualifyTestcases(lines) {
   const stack = [];
   return lines.map((line) => {
@@ -81,8 +76,7 @@ export function qualifyTestcases(lines) {
     else {
       const match = TESTCASE.exec(line);
       if (match && stack.length > 0) {
-        const file = match[3] === undefined ? "" : ` file="${xmlEscape(suiteName(xmlUnescape(match[3])))}"`;
-        return `${match[1]} classname="${stack.join(" > ")}"${file}${line.slice(match[0].length)}`;
+        return `${match[1]} classname="${stack.join(" > ")}"${line.slice(match[0].length)}`;
       }
     }
     return line;
