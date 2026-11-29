@@ -44,6 +44,25 @@ if (!valuesFile || !outArg) {
   process.exit(2);
 }
 const source = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+const resolveValuesFile = (candidate) => {
+  const absolute = resolve(candidate);
+  const roots = [source, process.cwd(), tmpdir()]
+    .map((root) => resolve(root));
+  if (!roots.some((root) => absolute === root || absolute.startsWith(root.endsWith(sep) ? root : root + sep))) {
+    throw new Error("values file must be inside the repository, working directory, or system temp directory");
+  }
+  let path;
+  try {
+    path = realpathSync(absolute);
+  } catch {
+    throw new Error("values file must be an existing file inside the repository, working directory, or system temp directory");
+  }
+  if (!roots.some((root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep))) {
+    throw new Error("values file must resolve inside the repository, working directory, or system temp directory");
+  }
+  return path;
+};
+
 
 // Read and check the values first: a missing file or value must not leave a
 // created or emptied directory behind.
@@ -55,7 +74,7 @@ const values =
           .filter((name) => name in process.env)
           .map((name) => [name, process.env[name].replace(/\\n/g, "\n")]),
       )
-    : parseEnv(valuesFile);
+    : parseEnv(resolveValuesFile(valuesFile), dirname(resolve(valuesFile)));
 const missing = declared.filter((name) => !values.has(name));
 if (missing.length) {
   console.error(
@@ -244,14 +263,16 @@ const TEXT = new Set([
   "",
 ]);
 
-function parseEnv(file) {
+// "@path" values are read relative to baseDir, which is the directory of the file
+// as it was named, not of the target of a symbolic link.
+function parseEnv(file, baseDir = dirname(resolve(file))) {
   const values = new Map();
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const match = line.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
     if (!match) continue;
     let value = match[2];
     if (value.startsWith("@")) {
-      const valuesRoot = realpathSync(dirname(resolve(file)));
+      const valuesRoot = realpathSync(baseDir);
       const candidate = resolve(valuesRoot, value.slice(1));
       const resolved = realpathSync(candidate);
       const rel = relative(valuesRoot, resolved);
