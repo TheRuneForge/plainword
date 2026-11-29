@@ -1,0 +1,53 @@
+area/api:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/**'
+
+area/frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'public/**'
+
+area/database:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'migrations/**'
+
+area/tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'test/**'
+
+area/tooling:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tools/**'
+          - 'scripts/**'
+          - '.githooks/**'
+
+area/docker:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docker/**'
+          - 'Dockerfile'
+          - 'compose.yaml'
+          - '.dockerignore'
+
+area/cloudflare:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'wrangler.jsonc'
+          - 'cloudflare.example.env'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '*.md'
+          - 'zensical.toml'
+          - 'requirements-docs.txt'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
