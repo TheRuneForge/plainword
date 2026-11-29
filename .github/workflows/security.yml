@@ -77,20 +77,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Node from the Ubuntu archive
-        run: sh .github/scripts/ubuntu-toolchain.sh nodejs npm
-      # Bun is not in the Ubuntu archive; it is installed from npm below the home
-      # directory. npm does not run dependency install scripts in every version.
-      - name: Set up Bun
-        run: |
-          npm install --global --prefix "$HOME/.local" bun@1.4.5
-          bun_package_dir="$HOME/.local/lib/node_modules/bun"
-          if ! "$bun_package_dir/bin/bun.exe" --version; then
-            (cd "$bun_package_dir" && node install.js)
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Install locked dependencies for license analysis
-        run: bun install --frozen-lockfile --ignore-scripts
       - name: Remove stale Trivy report
         run: rm -f trivy.sarif
       - name: Run Trivy
@@ -104,7 +90,7 @@ jobs:
           format: sarif
           output: trivy.sarif
           version: v0.76.2
-          scanners: vuln,misconfig,secret,license
+          scanners: vuln,misconfig,secret
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: "0"
           cache: false
@@ -157,10 +143,105 @@ jobs:
                 )
               end
           ' "$SARIF_FILE"
+  trivy-license:
+    name: Trivy license scan
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node from the Ubuntu archive
+        run: sh .github/scripts/ubuntu-toolchain.sh nodejs npm
+      # Bun is not in the Ubuntu archive; it is installed from npm below the home
+      # directory. npm does not run dependency install scripts in every version.
+      - name: Set up Bun
+        run: |
+          npm install --global --prefix "$HOME/.local" bun@1.4.5
+          bun_package_dir="$HOME/.local/lib/node_modules/bun"
+          if ! "$bun_package_dir/bin/bun.exe" --version; then
+            (cd "$bun_package_dir" && node install.js)
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install locked dependencies for license analysis
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Remove stale license report
+        run: rm -f trivy-license.sarif
+      - name: Run Trivy license scan for production dependencies
+        id: trivy_license_scan
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: "false"
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-license.sarif
+          version: v0.76.2
+          scanners: license
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: "0"
+          cache: false
+      - name: Remove informational license notices
+        if: ${{ !cancelled() && steps.trivy_license_scan.outcome == 'success' }}
+        run: |
+          jq '(.runs[].results) |= map(select(.level != "note"))' trivy-license.sarif > trivy-license.filtered.sarif
+          mv trivy-license.filtered.sarif trivy-license.sarif
+      - name: Validate production license SARIF
+        if: ${{ !cancelled() && steps.trivy_license_scan.outcome == 'success' }}
+        run: test -s trivy-license.sarif
+      - name: Preserve production license SARIF
+        id: trivy_license_artifact
+        if: ${{ !cancelled() && steps.trivy_license_scan.outcome == 'success' && hashFiles('trivy-license.sarif') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sarif-trivy-license
+          path: trivy-license.sarif
+          if-no-files-found: error
+          retention-days: 1
+      - name: Summarize license findings when SARIF upload is unavailable
+        if: ${{ !cancelled() && hashFiles('trivy-license.sarif') != '' && (steps.trivy_license_scan.outcome == 'failure' || steps.trivy_license_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true)) }}
+        env:
+          SARIF_FILE: trivy-license.sarif
+        run: |
+          jq -r '
+            [
+              .runs[] as $run
+              | $run.results[]?
+              | . as $result
+              | {result: $result, rules: $run.tool.driver.rules}
+            ] as $items
+            | if ($items | length) == 0 then "No findings reported."
+              else
+                (
+                  $items[] |
+                  (.result.message.text // "") as $message |
+                  (.result.ruleId // "unknown") as $rule_id |
+                  ([$message | split("\n")[] | select(startswith("Severity: ")) | sub("^Severity: "; "") | select(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM" or . == "LOW" or . == "UNKNOWN")][0]) as $message_severity |
+                  ($message_severity // ([.rules[.result.ruleIndex].properties.tags[]? | ascii_upcase | select(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM" or . == "LOW" or . == "UNKNOWN")][0]) // .result.level // "unknown") as $severity |
+                  ([.result.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json) as $where |
+                  (if ($message | contains("\nSecret ")) or ($message | contains("\nMatch: ")) then "Secret"
+                   elif ($message | contains("\nLicense ")) then "License"
+                   elif (($message | contains("\nType: ")) and ($message | contains("\nMessage: "))) then "Misconfiguration"
+                   elif ($message | contains("\nVulnerability ")) then "Vulnerability"
+                   else "Finding" end) as $kind |
+                  if $kind == "Secret" then
+                    "Secret [\($severity)] \($rule_id) at \($where): match redacted"
+                  elif $kind == "Finding" then
+                    "Finding [\($severity)] \($rule_id) at \($where)"
+                  else
+                    "\($kind) [\($severity)] \($rule_id) at \($where): \($message | @json)"
+                  end
+                )
+              end
+          ' "$SARIF_FILE"
   publish-sarif:
     name: Publish SARIF results
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false) }}
-    needs: [semgrep, trivy]
+    needs: [semgrep, trivy, trivy-license]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -187,6 +268,7 @@ jobs:
           set -eu
           if [ "${{ needs.semgrep.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/semgrep.sarif"; fi
           if [ "${{ needs.trivy.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/trivy.sarif"; fi
+          if [ "${{ needs.trivy-license.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/trivy-license.sarif"; fi
       - name: Upload Semgrep results
         id: upload_semgrep
         if: ${{ !cancelled() && steps.checkout_source.outcome == 'success' && needs.semgrep.result == 'success' }}
@@ -221,6 +303,14 @@ jobs:
           sarif_file: ${{ runner.temp }}/sarif-artifacts/trivy.sarif
           checkout_path: ${{ github.workspace }}
           category: trivy-filesystem
+      - name: Upload production license results
+        id: upload_trivy_license
+        if: ${{ !cancelled() && steps.checkout_source.outcome == 'success' && needs.trivy-license.result == 'success' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/sarif-artifacts/trivy-license.sarif
+          checkout_path: ${{ github.workspace }}
+          category: trivy-license
       - name: Summarize Trivy findings if SARIF publication fails
         if: ${{ !cancelled() && (steps.upload_trivy.outcome == 'failure' || steps.checkout_source.outcome == 'failure') }}
         env:
@@ -260,4 +350,44 @@ jobs:
           ' "$SARIF_FILE"
           else
             echo "Trivy SARIF artifact is unavailable."
+          fi
+      - name: Summarize license findings if SARIF publication fails
+        if: ${{ !cancelled() && (steps.upload_trivy_license.outcome == 'failure' || steps.checkout_source.outcome == 'failure') }}
+        env:
+          SARIF_FILE: ${{ runner.temp }}/sarif-artifacts/trivy-license.sarif
+        run: |
+          if [ -s "$SARIF_FILE" ]; then
+          jq -r '
+            [
+              .runs[] as $run
+              | $run.results[]?
+              | . as $result
+              | {result: $result, rules: $run.tool.driver.rules}
+            ] as $items
+            | if ($items | length) == 0 then "No findings reported."
+              else
+                (
+                  $items[] |
+                  (.result.message.text // "") as $message |
+                  (.result.ruleId // "unknown") as $rule_id |
+                  ([$message | split("\n")[] | select(startswith("Severity: ")) | sub("^Severity: "; "") | select(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM" or . == "LOW" or . == "UNKNOWN")][0]) as $message_severity |
+                  ($message_severity // ([.rules[.result.ruleIndex].properties.tags[]? | ascii_upcase | select(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM" or . == "LOW" or . == "UNKNOWN")][0]) // .result.level // "unknown") as $severity |
+                  ([.result.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json) as $where |
+                  (if ($message | contains("\nSecret ")) or ($message | contains("\nMatch: ")) then "Secret"
+                   elif ($message | contains("\nLicense ")) then "License"
+                   elif (($message | contains("\nType: ")) and ($message | contains("\nMessage: "))) then "Misconfiguration"
+                   elif ($message | contains("\nVulnerability ")) then "Vulnerability"
+                   else "Finding" end) as $kind |
+                  if $kind == "Secret" then
+                    "Secret [\($severity)] \($rule_id) at \($where): match redacted"
+                  elif $kind == "Finding" then
+                    "Finding [\($severity)] \($rule_id) at \($where)"
+                  else
+                    "\($kind) [\($severity)] \($rule_id) at \($where): \($message | @json)"
+                  end
+                )
+              end
+          ' "$SARIF_FILE"
+          else
+            echo "License SARIF artifact is unavailable."
           fi

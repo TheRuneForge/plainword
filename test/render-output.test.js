@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -263,6 +263,34 @@ test("the output directory is private whatever the umask is", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(statSync(out).mode & 0o077, 0);
     assert.equal(render(out).status, 0, "rendering again into it works");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("@ references in a symlinked values file are read next to the link, not next to its target", () => {
+  const dir = tempDir();
+  try {
+    mkdirSync(join(dir, "config"));
+    mkdirSync(join(dir, "profiles"));
+    writeFileSync(join(dir, "config", "note.txt"), "from-link-directory");
+    writeFileSync(join(dir, "profiles", "note.txt"), "from-target-directory");
+    const values = readFileSync(join(root, "cloudflare.example.env"), "utf8")
+      .split("\n")
+      .map((line) => (line.startsWith("THEME_KEY_PREFIX=") ? "THEME_KEY_PREFIX=@note.txt" : line))
+      .join("\n");
+    writeFileSync(join(dir, "profiles", "prod.env"), values);
+    symlinkSync(join(dir, "profiles", "prod.env"), join(dir, "config", "current.env"));
+    const out = join(dir, "site");
+    const result = spawnSync("node", ["tools/render.mjs", join(dir, "config", "current.env"), out], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const rendered = spawnSync("grep", ["-rl", "--exclude-dir=test", "from-link-directory", out], { encoding: "utf8" });
+    assert.notEqual(rendered.stdout.trim(), "", "the value next to the link should be used");
+    const wrong = spawnSync("grep", ["-rl", "--exclude-dir=test", "from-target-directory", out], { encoding: "utf8" });
+    assert.equal(wrong.stdout.trim(), "", "the value next to the target must not be used");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
