@@ -1,0 +1,261 @@
+#!/usr/bin/env node
+// Setup for Cloudflare Workers Builds. Run it as the first part of the Deploy
+// command (see "Cloudflare Workers Builds" in docs/eng/README.md):
+//
+//   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
+//   node tools/setup.mjs --check            only look, change nothing
+//
+// It finds the D1 database named by D1_DATABASE_NAME (default "plainword") and
+// creates it only when no database with exactly that name exists. Nothing is
+// ever deleted, renamed, emptied or recreated. It then renders a copy of the
+// repo into build/ with tools/render.mjs (values from the Workers Builds build
+// variables listed in cloudflare.example.env, plus the database ID it found),
+// adds the documentation site and applies pending D1 migrations to that
+// database. The Worker needs no cron trigger, KV namespace, R2 bucket or other
+// resource, so D1 is the only thing created.
+//
+// The build token arrives as CLOUDFLARE_API_TOKEN. It is only sent to the
+// Cloudflare API and to wrangler through the environment, and is never printed.
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+
+const WORKER = "plainword"; // the "name" in wrangler.jsonc
+const API = "https://api.cloudflare.com/client/v4";
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACCOUNT = /^[0-9a-f]{32}$/;
+
+export class SetupError extends Error {}
+
+function declaredNames(root) {
+  return [...readFileSync(join(root, "cloudflare.example.env"), "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]);
+}
+
+// Only these programs are ever started, with an argument list and never a shell.
+const PROGRAMS = new Set(["node", "npx", "python3", "sh"]);
+export function realRun(command, args, { cwd, env }) {
+  if (!PROGRAMS.has(command)) throw new SetupError(`refusing to run ${command}`);
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: `${result.stderr ?? ""}${result.error?.message ?? ""}` };
+}
+
+const redact = (text, token) => text.split(token).join("***").replace(/\x1b\[[0-9;]*m/g, "");
+const lastLines = (text, count = 12) => text.trim().split("\n").slice(-count).join("\n");
+
+// Settings that end up inside quoted strings of wrangler.jsonc, JavaScript or an
+// HTML attribute may not hold a quote, a backslash, a newline or any other
+// control character. The checked values, trimmed, are what the renderer gets.
+const SAFE = {
+  PUBLIC_HOST: HOST,
+  ALIAS_HOST: HOST,
+  TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.*-]+(, ?[A-Za-z0-9.*-]+)*$/,
+  TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
+  THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
+  THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,
+};
+function checkSettings(get, build) {
+  if (build && !get("PUBLIC_HOST")) throw new SetupError("PUBLIC_HOST is missing. Add it as a build variable under Settings → Builds.");
+  const checked = new Map();
+  for (const [name, pattern] of Object.entries(SAFE)) {
+    const value = get(name);
+    if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
+    checked.set(name, value);
+  }
+  // Shown as text on the page.
+  if (/[\u0000-\u001f\u007f<>]/.test(get("SITE_FAMILY"))) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
+  return checked;
+}
+
+// Checks every value that is used, before any request is made.
+function readConfig(env, build) {
+  const get = (name, fallback = "") => (env[name] ?? "").trim() || fallback;
+  const token = get("CLOUDFLARE_API_TOKEN");
+  if (!token) throw new SetupError("CLOUDFLARE_API_TOKEN is missing. Workers Builds provides it from the API token chosen under Settings → Builds.");
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) throw new SetupError("CLOUDFLARE_API_TOKEN looks malformed.");
+  const account = get("CLOUDFLARE_ACCOUNT_ID");
+  if (account && !ACCOUNT.test(account)) throw new SetupError("CLOUDFLARE_ACCOUNT_ID must be 32 hex characters.");
+  const dbName = get("D1_DATABASE_NAME", "plainword");
+  if (!/^[a-z0-9][a-z0-9_-]{0,62}$/i.test(dbName)) throw new SetupError("D1_DATABASE_NAME may only contain letters, digits, _ and -.");
+  const pinnedId = get("D1_DATABASE_ID");
+  // The example value is a placeholder, not a pin.
+  const pinned = pinnedId && !/^0+(-0+)*$/.test(pinnedId) ? pinnedId : "";
+  if (pinned && !UUID.test(pinned)) throw new SetupError("D1_DATABASE_ID must be a UUID, or left empty.");
+  const checked = checkSettings(get, build);
+  return { checked, token, account, dbName, pinned, skipDocs: get("SKIP_DOCS") === "1" };
+}
+
+// Everything that talks to the Cloudflare API goes through the function this
+// returns. The host is fixed and the path must stay under /accounts, with no
+// dot segments.
+function makeApi(fetchImpl, token) {
+  return async function api(method, path, body) {
+    const shown = path.split("?")[0];
+    if (!/^\/accounts(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9_=&%.-]*)?$/.test(path)) throw new SetupError(`refusing to call ${shown}`);
+    let response;
+    try {
+      response = await fetchImpl(`${API}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (error) {
+      throw new SetupError(`${method} ${shown} failed: ${redact(String(error?.message ?? error), token)}`);
+    }
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || json.success === false) {
+      const errors = Array.isArray(json.errors) ? json.errors : [];
+      const detail = errors.map((e) => `${e.message} [code: ${e.code}]`).join("; ");
+      const suffix = detail ? `: ${redact(detail, token)}` : "";
+      throw new SetupError(`${method} ${shown} -> HTTP ${response.status}${suffix}`);
+    }
+    return json.result;
+  };
+}
+
+// A given ID is trusted as it is; otherwise the token must see exactly one
+// account, or exactly one account that already holds this Worker.
+async function findAccount(api, given) {
+  if (given) return given;
+  const accounts = await api("GET", "/accounts");
+  if (!Array.isArray(accounts) || accounts.some((a) => !ACCOUNT.test(a?.id ?? ""))) throw new SetupError("Unexpected answer from the accounts API.");
+  if (accounts.length === 1) return accounts[0].id;
+  // Every account must answer: a failed listing could hide the real owner of
+  // the Worker, and then no other account may be chosen in its place.
+  const holders = await Promise.all(
+    accounts.map(async (candidate) => {
+      const scripts = await api("GET", `/accounts/${candidate.id}/workers/scripts`).catch(() => undefined);
+      if (!Array.isArray(scripts)) throw new SetupError("Could not list the Workers of every account the token sees. Set CLOUDFLARE_ACCOUNT_ID as a build variable.");
+      return scripts.some((s) => s.id === WORKER) ? [candidate.id] : [];
+    }),
+  );
+  const matches = holders.flat();
+  return matches.length === 1 ? matches[0] : "";
+}
+
+// The database is found by its exact name only.
+async function findDatabase(api, account, dbName) {
+  for (let page = 1; ; page++) {
+    const list = await api("GET", `/accounts/${account}/d1/database?name=${encodeURIComponent(dbName)}&per_page=100&page=${page}`);
+    if (!Array.isArray(list)) throw new SetupError("Unexpected answer from the D1 API.");
+    const found = list.find((d) => d?.name === dbName);
+    if (found || list.length < 100) return found;
+  }
+}
+
+const requireId = (database) => {
+  if (!UUID.test(database?.uuid ?? "")) throw new SetupError("The D1 API returned a database without a valid ID.");
+  return database;
+};
+
+// A pinned ID must belong to the database with that name, so a typo can never
+// point the migrations at another database.
+function checkPin(database, pinned, dbName) {
+  if (database) requireId(database);
+  if (database && pinned && database.uuid.toLowerCase() !== pinned.toLowerCase()) {
+    throw new SetupError(`D1_DATABASE_ID does not match the database named "${dbName}". Remove one of them from the build variables; nothing was changed.`);
+  }
+  if (!database && pinned) {
+    throw new SetupError(`D1_DATABASE_ID is set but no database named "${dbName}" exists. Fix the name or remove the ID; nothing was created.`);
+  }
+}
+
+async function createDatabase(api, account, dbName) {
+  try {
+    return requireId(await api("POST", `/accounts/${account}/d1/database`, { name: dbName }));
+  } catch (error) {
+    // Another build may have created it a moment ago; use it if so.
+    const found = await findDatabase(api, account, dbName).catch(() => undefined);
+    if (!found) throw error;
+    return requireId(found);
+  }
+}
+
+// The final `wrangler deploy` runs in a shell without CLOUDFLARE_ACCOUNT_ID and
+// must use the account the migrations used, so the rendered copy (never a
+// tracked file) names it. Stops if the config has no place for it.
+function pinAccount(outDir, account) {
+  const file = join(outDir, "wrangler.jsonc");
+  const text = readFileSync(file, "utf8");
+  const marker = `"name": "${WORKER}",`;
+  if (!ACCOUNT.test(account) || text.split(marker).length !== 2 || /"account_id"/.test(text)) {
+    throw new SetupError("Could not add the account to the rendered wrangler.jsonc.");
+  }
+  writeFileSync(file, text.replace(marker, `${marker}\n  "account_id": "${account}",`));
+}
+
+// The documentation under /docs is a bonus: it needs python3 with venv.
+function buildDocs({ run, say, root, outDir, env }) {
+  const path = env.PATH ?? "";
+  const python = run("python3", ["-c", "import sys, ensurepip, venv; sys.exit(sys.version_info < (3, 11))"], { cwd: outDir, env: { PATH: path } });
+  if (python.status !== 0) {
+    say("python3 3.11 or newer with venv was not found; deploying without the documentation under /docs.");
+    return;
+  }
+  const docs = run("sh", ["tools/docs-cloudflare.sh", "public"], { cwd: outDir, env: { PATH: path, HOME: env.HOME ?? "" } });
+  if (docs.status !== 0) throw new SetupError(`documentation build failed:\n${lastLines(docs.stderr)}`);
+  say("Built the documentation under /docs.");
+}
+
+export async function setup({
+  argv = process.argv.slice(2),
+  env = process.env,
+  fetch: fetchImpl = globalThis.fetch,
+  run = realRun,
+  say = console.log,
+  root = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
+  outDir = join(root, "build"),
+} = {}) {
+  const check = argv.includes("--check");
+  const build = argv.includes("--workers-build");
+  if (check === build) throw new SetupError("Use exactly one of --workers-build or --check.");
+  const { checked, token, account: givenAccount, dbName, pinned, skipDocs } = readConfig(env, build);
+  const api = makeApi(fetchImpl, token);
+
+  const account = await findAccount(api, givenAccount);
+  if (!account) throw new SetupError(`Could not identify the Cloudflare account for Worker "${WORKER}". Set CLOUDFLARE_ACCOUNT_ID as a build variable.`);
+  say("Token works, account identified.");
+
+  const found = await findDatabase(api, account, dbName);
+  checkPin(found, pinned, dbName);
+  if (check) {
+    say(`Would ${found ? "reuse" : "create"} D1 database "${dbName}".`);
+    say("Nothing was changed.");
+    return;
+  }
+  const database = found ? requireId(found) : await createDatabase(api, account, dbName);
+  say(found ? `D1 database "${dbName}" exists; reusing it.` : `Created D1 database "${dbName}".`);
+
+  // Render a copy with the build variables. The renderer only gets the
+  // declared settings, never the token.
+  const renderEnv = new Map([["PATH", env.PATH ?? ""]]);
+  for (const name of declaredNames(root)) renderEnv.set(name, env[name] ?? "");
+  for (const [name, value] of checked) renderEnv.set(name, value);
+  renderEnv.set("D1_DATABASE_NAME", dbName);
+  renderEnv.set("D1_DATABASE_ID", database.uuid);
+  const rendered = run("node", [join(root, "tools/render.mjs"), "-", outDir], { cwd: root, env: Object.fromEntries(renderEnv) });
+  if (rendered.status !== 0) throw new SetupError(`render failed:\n${rendered.stderr.trim()}`);
+  pinAccount(outDir, account);
+  say("Rendered the Worker into build/.");
+  if (!skipDocs) buildDocs({ run, say, root, outDir, env });
+
+  // Migrations run against the database resolved above and nothing else: the
+  // rendered config in outDir names exactly that database.
+  const wranglerEnv = { ...env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account, CI: "1" };
+  const migrated = run("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--remote"], { cwd: outDir, env: wranglerEnv });
+  if (migrated.status !== 0) {
+    const output = redact(`${migrated.stdout}\n${migrated.stderr}`, token);
+    throw new SetupError(`wrangler d1 migrations apply failed:\n${lastLines(output)}`);
+  }
+  say("Migrations applied. The deploy command now uploads the Worker from build/.");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    await setup();
+  } catch (error) {
+    console.error(`Setup failed: ${error instanceof SetupError ? error.message : "unexpected error"}`);
+    process.exitCode = 1;
+  }
+}

@@ -2,20 +2,19 @@
 
 A Swedish plain-language reference that compares how terms are used in everyday speech and in official or legal language. Visitors can suggest terms, but nothing is published until an administrator has reviewed it.
 
-The app is a Cloudflare Worker with a D1 database. All settings are `__NAME__` placeholders, so nothing specific to an environment is committed: your own values stay in a file git ignores, in GitHub Actions secrets or in Cloudflare build variables.
+The app is a Cloudflare Worker with a D1 database. All settings are `__NAME__` placeholders, so nothing specific to an environment is committed: your own values stay in a file git ignores or in Cloudflare build variables.
 
 ## Run your own copy
 
-There are four ways, and they all end in the same app. Pick one.
+There are three ways, and they all end in the same app. Pick one.
 
 | Way | You need | Runs on |
 |---|---|---|
 | [Docker](#docker) | Docker | Your own machine or server |
 | [From your computer](#from-your-computer) | Node.js 24, a Cloudflare account | Cloudflare |
-| [GitHub Actions](#github-actions) | A GitHub account, a Cloudflare account | Cloudflare, on every push to `main` |
 | [Cloudflare Workers Builds](#cloudflare-workers-builds) | A GitHub or GitLab account, a Cloudflare account | Cloudflare, on every push to `main` |
 
-A GitHub account is only needed for the last two. For the first two, download the source as a ZIP file or clone it.
+A GitHub or GitLab account is only needed for the last one. For the first two, download the source as a ZIP file or clone it.
 
 ### Docker
 
@@ -29,7 +28,7 @@ The port is published on this machine only. To reach the app from other machines
 
 ### Your values on Cloudflare
 
-The three Cloudflare ways use the same values. They are listed in `cloudflare.example.env`:
+The two Cloudflare ways use the same values. They are listed in `cloudflare.example.env`:
 
 | Name | Value |
 |---|---|
@@ -86,26 +85,25 @@ sh tools/deploy.sh .cloudflare.env
 
 Run the last command again whenever you want to deploy a newer version. `tools/deploy.sh` fills the values into a temporary copy, builds the documentation into `/docs` if python3 is installed, applies new database migrations, deploys the copy and removes it. Extra arguments go to `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` builds without touching the database or uploading. If `.cloudflare.env` also has the lines `CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...`, they are used and `wrangler login` is not needed; if either of the two is already exported in your shell, that value wins over the file.
 
-### GitHub Actions
-
-Fork the repo, or push a copy to your own account. Fill in `.cloudflare.env` as above and add the lines `CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...`. Then store every value as a repository secret with the [GitHub CLI](https://cli.github.com/):
-
-```sh
-grep -v '=$' .cloudflare.env | gh secret set -f - -R your-account/plainword
-```
-
-The same can be done by hand under Settings → Secrets and variables → Actions. From then on the Deploy workflow deploys every push to `main`, and it can be started by hand under Actions → Deploy → Run workflow. The values are never written to a file in the repo and GitHub masks them in the logs. Without the secret `CLOUDFLARE_API_TOKEN` the workflow does nothing.
-
 ### Cloudflare Workers Builds
 
-In the Cloudflare dashboard, create a Worker named `plainword` from your repository (Workers & Pages → Create → Import a repository) and set:
+Cloudflare builds and deploys every push to `main` from your repository. Nothing is stored in GitHub, and nothing account specific is committed: `wrangler.jsonc` keeps its `__NAME__` placeholders. `tools/setup.mjs --workers-build` looks up the D1 database by name, creates it only if it does not exist, renders the placeholders into `build/` with `tools/render.mjs`, adds the documentation under `/docs` and applies pending D1 migrations. The Worker needs no cron trigger, KV namespace or R2 bucket, so D1 is the only resource created.
 
-- Deploy command: `sh tools/deploy.sh`
-- Build variables and secrets: every name from the table above with your value
-- API token: the token you created above; the token Cloudflare creates by itself cannot apply D1 migrations
-- Settings → Build → Branch control: turn off Enable Preview Builds
+In the Cloudflare dashboard:
 
-Cloudflare then deploys every push to `main`. Use either this or the GitHub Actions way, not both, or each push is deployed twice.
+1. Workers & Pages → Create → Import a repository, and pick this repository. The Worker must be named `plainword`. If the Worker already exists, open it, then Settings → Builds → Connect.
+2. Settings → Builds → Build configuration:
+   - Build command: `npm install --no-audit --no-fund`
+   - Deploy command: `node tools/setup.mjs --workers-build && cd build && npx wrangler deploy`
+   - Production branch: `main`
+3. Settings → Builds → Build variables and secrets: add `PUBLIC_HOST` and the other names from the table above that you use, as plain variables (`D1_DATABASE_NAME`, `ALIAS_HOST`, `TURNSTILE_*`, `THEME_*`, `SITE_FAMILY`, `RELATED_SITE_HTML`). Do not set `D1_DATABASE_ID`; it is looked up. The values are not secret and stay saved for later builds, so nothing else keeps settings between builds. Only if a value is set, it must be correct: an unset name counts as empty.
+4. Settings → Builds → API token: create a user token (My Profile → API Tokens; Workers Builds supports user tokens only, not account-owned ones) with Account: Workers Scripts: Edit, Account: D1: Edit and, for the host name, Zone: Workers Routes: Edit on your zone, and select it here. The token Cloudflare creates by itself has no D1 permission. Add Account Settings: Read if the token can see more than one account, or set `CLOUDFLARE_ACCOUNT_ID` as a build variable. Setup writes the account it used into the rendered `build/wrangler.jsonc`, so the final deploy uses the same account as the migrations; if it cannot tell the accounts apart it stops before migrating.
+5. Settings → Builds → Branch control: turn off Enable Preview Builds. Setup creates and migrates production resources, so only `main` may build.
+6. Once, after the first deploy, set the Worker secrets (see above): `npx wrangler secret put ADMIN_TOKEN --name plainword` and `TURNSTILE_SECRET`. Deploys never remove them.
+
+Safety rules of `tools/setup.mjs`, which must stay true: the database is found only by its exact name (`D1_DATABASE_NAME`, default `plainword`) and reused; it is created only when absent; nothing is deleted, renamed, emptied or recreated; migrations (`wrangler d1 migrations apply DB --remote`) run only against the database it resolved; if `D1_DATABASE_ID` is set and does not match that database, it stops; the token is only sent to the Cloudflare API and wrangler, never printed. `node tools/setup.mjs --check` (with `CLOUDFLARE_API_TOKEN` set) only reads and says what would be created. All API calls go through one function, which the tests in `test/setup.test.js` replace with a mock.
+
+The earlier GitHub Actions deploy was removed. The repository secrets it used (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_HOST`, `ALIAS_HOST`, `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`, `D1_DATABASE_NAME`, `D1_DATABASE_ID`, `THEME_KEY_PREFIX`, `THEME_COOKIE_DOMAIN`, `SITE_FAMILY`, `RELATED_SITE_HTML`) are no longer used and can be deleted by the owner once Workers Builds has deployed successfully. Never put tokens, IDs or host names in the repository.
 
 ## Develop
 
@@ -140,8 +138,7 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 | Workflow | Runs on | What it does |
 |---|---|---|
 | `ci.yml` | pull requests, `main` and the merge queue | `bun install --frozen-lockfile`, `npm test`, a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
-| `deploy.yml` | push to `main`, manually | runs the tests and deploys with `tools/deploy.sh` |
 | `pages.yml` | pull requests, `main` | assembles the documentation with `tools/docs-site.mjs`, builds it with Zensical (`--strict`) and publishes it to GitHub Pages from `main` |
 | `security.yml` | pull requests, `main`, the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
 
-Actions are pinned by commit SHA and recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.
+Actions are pinned by commit SHA and recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue. Labels, assignees, security alerts and the dependency tools are described in `docs/agents/repository-automation.md`.

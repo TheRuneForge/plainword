@@ -1,0 +1,301 @@
+// tools/setup.mjs runs in the Workers Builds deploy command. The Cloudflare API
+// is replaced by a mocked fetch, and wrangler and the documentation build by a
+// recording runner; the renderer (tools/render.mjs) is the real one.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { SetupError, realRun, setup } from "../tools/setup.mjs";
+
+const root = join(import.meta.dirname, "..");
+const TOKEN = "tok_abcdefghijklmnopqrstuvwxyz0123456789";
+const ACCOUNT = "a".repeat(32);
+const UUID = "11111111-2222-3333-4444-555555555555";
+
+function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "" } = {}) {
+  const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
+  t.after(() => rmSync(outDir, { recursive: true, force: true }));
+  const requests = [];
+  const calls = [];
+  const lines = [];
+  const store = [...databases];
+  const fetch = async (url, init = {}) => {
+    const path = url.replace("https://api.cloudflare.com/client/v4", "");
+    requests.push({ method: init.method, path, auth: init.headers?.Authorization });
+    const reply = (status, result, errors) => ({
+      ok: status < 400,
+      status,
+      json: async () => ({ success: status < 400, result, errors }),
+    });
+    if (path === "/accounts") return reply(200, [{ id: ACCOUNT, name: "x" }]);
+    if (path.startsWith(`/accounts/${ACCOUNT}/d1/database?`)) {
+      if (failList) return reply(500, null, [{ code: 1, message: failList }]);
+      // Like the real API, a name filter also returns longer names that contain it.
+      const wanted = new URL(`https://x${path}`).searchParams.get("name");
+      return reply(listStatus, store.filter((d) => d.name.includes(wanted)));
+    }
+    if (path === `/accounts/${ACCOUNT}/d1/database` && init.method === "POST") {
+      if (failCreate) return reply(400, null, [{ code: 7502, message: failCreate }]);
+      const created = { uuid: UUID, name: JSON.parse(init.body).name };
+      store.push(created);
+      return reply(200, created);
+    }
+    return reply(404, null, [{ code: 7003, message: "no route" }]);
+  };
+  const run = (command, args, options) => {
+    if (command === "node") return spawnSync(command, args, { ...options, encoding: "utf8" });
+    calls.push({ command, args, cwd: options.cwd, env: options.env });
+    if (args.includes("migrations")) return { status: migrationStatus, stdout: wranglerOutput, stderr: "" };
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  const base = { PUBLIC_HOST: "terms.example.com", TURNSTILE_HOSTNAMES: "terms.example.com", SKIP_DOCS: "1", PATH: process.env.PATH };
+  const go = (flag, extra = {}) =>
+    setup({ argv: [flag], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...base, ...env, ...extra }, fetch, run, say: (m) => lines.push(m), root, outDir });
+  return { go, requests, calls, lines, outDir, store };
+}
+const writes = (h) => h.requests.filter((r) => r.method !== "GET");
+
+test("an existing database is reused, never created, and its ID reaches the rendered config", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build");
+  assert.deepEqual(writes(h), []);
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+  assert.match(config, /"database_name": "plainword"/);
+  assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/);
+  assert.match(config, /"pattern": "terms\.example\.com"/);
+  assert.equal(config.match(/"pattern"/g).length, 1, "the empty alias route is dropped");
+});
+
+test("a missing database is created exactly once, under the given name", async (t) => {
+  const h = harness(t, { env: { D1_DATABASE_NAME: "words" }, databases: [{ name: "words-old", uuid: "99999999-2222-3333-4444-555555555555" }] });
+  await h.go("--workers-build");
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].method, "POST");
+  assert.deepEqual(h.store.map((d) => d.name), ["words-old", "words"]);
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), new RegExp(`"database_id": "${UUID}"`));
+  await h.go("--workers-build");
+  assert.equal(writes(h).length, 1, "a second run finds it instead of creating another");
+});
+
+test("a database whose name only contains the wanted name is not taken for it", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword-staging", uuid: "99999999-2222-3333-4444-555555555555" }] });
+  await h.go("--workers-build");
+  assert.equal(writes(h).length, 1);
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), new RegExp(UUID));
+});
+
+test("migrations run once, against the rendered copy, with the token only in the environment", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build");
+  assert.equal(h.calls.length, 1);
+  const [call] = h.calls;
+  assert.deepEqual([call.command, ...call.args], ["npx", "wrangler", "d1", "migrations", "apply", "DB", "--remote"]);
+  assert.equal(call.cwd, h.outDir);
+  assert.equal(call.env.CLOUDFLARE_API_TOKEN, TOKEN);
+  assert.equal(call.env.CLOUDFLARE_ACCOUNT_ID, ACCOUNT);
+  assert.ok(!call.args.some((a) => a.includes(TOKEN)));
+});
+
+test("--check only reads: nothing is created, rendered or migrated", async (t) => {
+  for (const databases of [[], [{ name: "plainword", uuid: UUID }]]) {
+    const h = harness(t, { databases });
+    await h.go("--check");
+    assert.deepEqual(writes(h), []);
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(readdirOrEmpty(h.outDir), []);
+    assert.match(h.lines.join("\n"), databases.length ? /Would reuse/ : /Would create/);
+  }
+});
+function readdirOrEmpty(dir) {
+  return existsSync(dir) ? spawnSync("ls", ["-A", dir], { encoding: "utf8" }).stdout.split("\n").filter(Boolean) : [];
+}
+
+test("--check does not need PUBLIC_HOST, a build does", async (t) => {
+  await harness(t).go("--check", { PUBLIC_HOST: "" });
+  await assert.rejects(harness(t).go("--workers-build", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
+});
+
+test("malformed input is rejected before any request is made", async (t) => {
+  const cases = [
+    [{ CLOUDFLARE_API_TOKEN: "" }, /CLOUDFLARE_API_TOKEN is missing/],
+    [{ CLOUDFLARE_API_TOKEN: "short token!" }, /malformed/],
+    [{ CLOUDFLARE_ACCOUNT_ID: "xyz" }, /32 hex/],
+    [{ D1_DATABASE_NAME: "a/../b" }, /D1_DATABASE_NAME/],
+    [{ D1_DATABASE_NAME: "" + "x".repeat(70) }, /D1_DATABASE_NAME/],
+    [{ D1_DATABASE_ID: "nope" }, /UUID/],
+    [{ PUBLIC_HOST: "bad host/x" }, /PUBLIC_HOST has an unexpected shape/],
+    [{ ALIAS_HOST: "-x" }, /ALIAS_HOST/],
+    [{ TURNSTILE_HOSTNAMES: 'a.example.com","x":"' }, /TURNSTILE_HOSTNAMES/],
+  ];
+  for (const [extra, message] of cases) {
+    const h = harness(t);
+    await assert.rejects(h.go("--workers-build", extra), message);
+    assert.deepEqual(h.requests, []);
+  }
+  await assert.rejects(harness(t).go("--bogus"), /exactly one/);
+  await assert.rejects(setup({ argv: ["--check", "--workers-build"], env: {} }), SetupError);
+});
+
+test("a pinned D1_DATABASE_ID that disagrees with the named database stops everything", async (t) => {
+  const mismatch = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await assert.rejects(mismatch.go("--workers-build", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" }), /does not match/);
+  assert.deepEqual(writes(mismatch), []);
+  assert.deepEqual(mismatch.calls, []);
+  const absent = harness(t);
+  await assert.rejects(absent.go("--workers-build", { D1_DATABASE_ID: UUID }), /nothing was created/);
+  assert.deepEqual(writes(absent), []);
+  // The placeholder from cloudflare.example.env is not a pin; a matching ID is accepted.
+  await harness(t, { databases: [{ name: "plainword", uuid: UUID }] }).go("--workers-build", { D1_DATABASE_ID: "00000000-0000-0000-0000-000000000000" });
+  await harness(t, { databases: [{ name: "plainword", uuid: UUID }] }).go("--workers-build", { D1_DATABASE_ID: UUID.toUpperCase() });
+});
+
+test("API errors stop the run without leaking the token, and nothing is migrated", async (t) => {
+  const h = harness(t, { failList: `denied for ${TOKEN}` });
+  await assert.rejects(h.go("--workers-build"), (error) => error instanceof SetupError && /HTTP 500/.test(error.message));
+  assert.deepEqual(h.calls, []);
+  const refused = harness(t, { listStatus: 403 });
+  await assert.rejects(refused.go("--workers-build"), /HTTP 403/);
+  const bad = harness(t, { databases: [{ name: "plainword", uuid: "not-a-uuid" }] });
+  await assert.rejects(bad.go("--workers-build"), /valid ID/);
+  assert.deepEqual(bad.calls, []);
+});
+
+test("a failed create that another build won is recovered by looking the database up again", async (t) => {
+  const racing = harness(t, { failCreate: "already exists" });
+  const outDir = racing.outDir;
+  const real = async (url, init = {}) => {
+    assert.ok(url.startsWith("https://api.cloudflare.com/client/v4/accounts/"));
+    const ok = (result) => ({ ok: true, status: 200, json: async () => ({ success: true, result }) });
+    if (init.method === "POST") return { ok: false, status: 400, json: async () => ({ success: false, errors: [{ code: 7502, message: "exists" }] }) };
+    real.lists = (real.lists ?? 0) + 1;
+    return ok(real.lists === 1 ? [] : [{ name: "plainword", uuid: UUID }]);
+  };
+  await setup({ argv: ["--workers-build"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, PUBLIC_HOST: "terms.example.com", SKIP_DOCS: "1", PATH: process.env.PATH }, fetch: real, run: (c, a, o) => (c === "node" ? spawnSync(c, a, { ...o, encoding: "utf8" }) : { status: 0, stdout: "", stderr: "" }), say() {}, root, outDir });
+  assert.equal(real.lists, 2);
+  assert.match(readFileSync(join(outDir, "wrangler.jsonc"), "utf8"), new RegExp(UUID));
+  // When the database still cannot be found, the creation error is what is reported.
+  const failing = harness(t, { failCreate: "quota" });
+  await assert.rejects(failing.go("--workers-build"), /HTTP 400.*quota/);
+});
+
+test("a network failure is reported without the token", async (t) => {
+  const h = harness(t);
+  await assert.rejects(
+    setup({ argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, fetch: async () => { throw new Error(`boom ${TOKEN}`); }, say() {}, root, outDir: h.outDir }),
+    (error) => /boom \*\*\*/.test(error.message) && !error.message.includes(TOKEN),
+  );
+});
+
+test("the account is discovered when CLOUDFLARE_ACCOUNT_ID is absent", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { CLOUDFLARE_ACCOUNT_ID: "" });
+  assert.equal(h.requests[0].path, "/accounts");
+  assert.equal(h.calls[0].env.CLOUDFLARE_ACCOUNT_ID, ACCOUNT);
+});
+
+test("with several accounts, the one holding the Worker is chosen, otherwise setup stops", async (t) => {
+  const other = "b".repeat(32);
+  const make = (holder) => async (url, init = {}) => {
+    const path = url.replace("https://api.cloudflare.com/client/v4", "");
+    const ok = (result) => ({ ok: true, status: 200, json: async () => ({ success: true, result }) });
+    if (path === "/accounts") return ok([{ id: other }, { id: ACCOUNT }]);
+    if (path.endsWith("/workers/scripts")) return ok(path.includes(holder) ? [{ id: "plainword" }] : []);
+    if (path.includes("/d1/database?")) return ok([{ name: "plainword", uuid: UUID }]);
+    throw new Error(`unexpected ${init.method} ${path}`);
+  };
+  const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
+  t.after(() => rmSync(outDir, { recursive: true, force: true }));
+  const lines = [];
+  const opts = { argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN }, say: (m) => lines.push(m), root, outDir };
+  await setup({ ...opts, fetch: make(ACCOUNT) });
+  assert.match(lines.join(), /Would reuse/);
+  await assert.rejects(setup({ ...opts, fetch: make("c".repeat(32)) }), /Could not identify/);
+  // One failed listing must not leave the other account as the only candidate.
+  const flaky = make(ACCOUNT);
+  const fetch = async (url, init) => (url.includes(`/accounts/${other}/workers/scripts`) ? { ok: false, status: 500, json: async () => ({ success: false }) } : flaky(url, init));
+  const calls = [];
+  await assert.rejects(setup({ ...opts, fetch: (u, i) => (calls.push(i?.method), fetch(u, i)) }), /Could not list the Workers/);
+  assert.ok(!calls.includes("POST"));
+});
+
+test("a failing migration stops the run and its output has the token removed", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }], migrationStatus: 1, wranglerOutput: `error with ${TOKEN}` });
+  await assert.rejects(h.go("--workers-build"), (error) => /migrations apply failed/.test(error.message) && !error.message.includes(TOKEN));
+});
+
+test("nothing printed contains the token", async (t) => {
+  const h = harness(t);
+  await h.go("--workers-build");
+  assert.ok(!h.lines.join("\n").includes(TOKEN));
+  assert.ok(!readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8").includes(TOKEN));
+});
+
+test("the documentation step runs when python3 is new enough and is skipped otherwise", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { SKIP_DOCS: "" });
+  assert.deepEqual(h.calls.map((c) => c.command), ["python3", "sh", "npx"]);
+  assert.deepEqual(h.calls[1].args, ["tools/docs-cloudflare.sh", "public"]);
+  assert.equal(h.calls[1].env.CLOUDFLARE_API_TOKEN, undefined, "the docs build never sees the token");
+  assert.equal(h.calls[0].env.CLOUDFLARE_API_TOKEN, undefined);
+});
+
+test("the deploy command in the README is the one this script is built for", () => {
+  const doc = readFileSync(join(root, "docs/eng/README.md"), "utf8");
+  assert.ok(doc.includes("node tools/setup.mjs --workers-build && cd build && npx wrangler deploy"));
+  assert.ok(!existsSync(join(root, ".github/workflows/deploy.yml")));
+});
+
+test("the default runner only starts the programs setup needs", () => {
+  assert.throws(() => realRun("rm", ["-rf", "x"], { cwd: root, env: {} }), /refusing to run rm/);
+  assert.equal(realRun("node", ["-e", "process.exit(0)"], { cwd: root, env: { PATH: process.env.PATH } }).status, 0);
+});
+
+test("the rendered config names the account, so the final deploy uses the one the migrations used", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { CLOUDFLARE_ACCOUNT_ID: "" });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(config, new RegExp(`"account_id": "${ACCOUNT}"`));
+  assert.equal(config.match(/"account_id"/g).length, 1);
+  assert.equal(h.calls[0].env.CLOUDFLARE_ACCOUNT_ID, ACCOUNT);
+  assert.doesNotMatch(readFileSync(join(root, "wrangler.jsonc"), "utf8"), /account_id/, "tracked config stays free of account values");
+});
+
+test("line breaks and quotes in settings are rejected before anything is created or migrated", async (t) => {
+  const cases = {
+    TURNSTILE_HOSTNAMES: ["a.example.com,\nb.example.com", "a.example.com\r\nb", 'a"b', "a.example.com;b", "a b"],
+    PUBLIC_HOST: ["terms.example.com\nx.example.com"],
+    ALIAS_HOST: ["alias.example.com\nx"],
+    TURNSTILE_SITE_KEY: ['key"x', "key\nx"],
+    THEME_KEY_PREFIX: ['a";alert(1);"', "a\nb"],
+    THEME_COOKIE_DOMAIN: ['.example.com"'],
+    SITE_FAMILY: ["Family\nName", "<b>x</b>"],
+  };
+  for (const [name, values] of Object.entries(cases)) {
+    for (const value of values) {
+      const h = harness(t);
+      await assert.rejects(h.go("--workers-build", { [name]: value }), /unexpected shape|may not contain|PUBLIC_HOST/, `${name}=${JSON.stringify(value)}`);
+      assert.deepEqual(writes(h), []);
+      assert.deepEqual(h.calls, []);
+    }
+  }
+});
+
+test("only the checked, trimmed values are rendered; other settings are passed on untouched", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", {
+    PUBLIC_HOST: " terms.example.com\n",
+    ALIAS_HOST: "www.example.com ",
+    TURNSTILE_HOSTNAMES: "terms.example.com, www.example.com",
+    RELATED_SITE_HTML: "  <a href=\"https://x.example\">x</a>\n",
+  });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  JSON.parse(config.replace(/^\s*\/\/.*$/gm, ""));
+  assert.match(config, /"pattern": "terms\.example\.com"/);
+  assert.match(config, /"pattern": "www\.example\.com"/);
+  assert.match(config, /"TURNSTILE_HOSTNAMES": "terms\.example\.com, www\.example\.com"/);
+  const about = readFileSync(join(h.outDir, "public/varfor.html"), "utf8");
+  assert.ok(about.includes('  <a href="https://x.example">x</a>\n'), "RELATED_SITE_HTML is not trimmed");
+});

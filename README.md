@@ -2,20 +2,19 @@
 
 Ett svenskt uppslagsverk i enkel svenska som jämför hur ord används i vardagen och i myndighets- och juridiskt språk. Besökare kan föreslå nya ord, men inget publiceras innan en administratör har granskat det.
 
-Appen är en Cloudflare Worker med D1-databas. Alla inställningar är platshållare av typen `__NAMN__`, så ingen miljöspecifik uppgift ligger i koden: dina egna värden ligger i en fil som git ignorerar, i hemligheter i GitHub Actions eller i byggvariabler hos Cloudflare.
+Appen är en Cloudflare Worker med D1-databas. Alla inställningar är platshållare av typen `__NAMN__`, så ingen miljöspecifik uppgift ligger i koden: dina egna värden ligger i en fil som git ignorerar, eller i byggvariabler hos Cloudflare.
 
 ## Kör en egen kopia
 
-Det finns fyra sätt, och alla ger samma app. Välj ett.
+Det finns tre sätt, och alla ger samma app. Välj ett.
 
 | Sätt | Du behöver | Körs på |
 |---|---|---|
 | [Docker](#docker) | Docker | Din egen dator eller server |
 | [Direkt med Wrangler](#direkt-med-wrangler) | Node.js 24, ett Cloudflare-konto | Cloudflare |
-| [GitHub Actions](#github-actions) | Ett GitHub-konto, ett Cloudflare-konto | Cloudflare, vid varje push till `main` |
 | [Cloudflare Workers Builds](#cloudflare-workers-builds) | Ett GitHub- eller GitLab-konto, ett Cloudflare-konto | Cloudflare, vid varje push till `main` |
 
-Ett GitHub-konto behövs bara för de två sista. För de två första räcker det att ladda ned källkoden som ZIP-fil eller klona den.
+Ett GitHub- eller GitLab-konto behövs bara för det sista. För de två första räcker det att ladda ned källkoden som ZIP-fil eller klona den.
 
 ### Docker
 
@@ -29,7 +28,7 @@ Porten publiceras bara på den här datorn. För att nå appen från andra dator
 
 ### Dina värden hos Cloudflare
 
-De tre Cloudflare-sätten använder samma värden. De står i `cloudflare.example.env`:
+De två Cloudflare-sätten använder samma värden. De står i `cloudflare.example.env`:
 
 | Namn | Värde |
 |---|---|
@@ -86,26 +85,25 @@ sh tools/deploy.sh .cloudflare.env
 
 Kör det sista kommandot igen när du vill driftsätta en nyare version. `tools/deploy.sh` fyller i värdena i en tillfällig kopia, bygger dokumentationen till `/docs` om python3 finns, kör nya databasmigreringar, driftsätter kopian och tar bort den. Extra argument går vidare till `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` bygger utan att röra databasen eller ladda upp något. Om `.cloudflare.env` också har raderna `CLOUDFLARE_API_TOKEN=...` och `CLOUDFLARE_ACCOUNT_ID=...` används de, och `wrangler login` behövs inte; om någon av de två redan är exporterad i skalet går det värdet före filen.
 
-### GitHub Actions
-
-Forka repot, eller pusha en kopia till ditt eget konto. Fyll i `.cloudflare.env` som ovan och lägg till raderna `CLOUDFLARE_API_TOKEN=...` och `CLOUDFLARE_ACCOUNT_ID=...`. Spara sedan alla värden som hemligheter i repot med [GitHub CLI](https://cli.github.com/):
-
-```sh
-grep -v '=$' .cloudflare.env | gh secret set -f - -R ditt-konto/plainword
-```
-
-Samma sak går att göra för hand under Settings → Secrets and variables → Actions. Därefter driftsätter arbetsflödet Deploy varje push till `main`, och det kan startas för hand under Actions → Deploy → Run workflow. Värdena skrivs aldrig till någon fil i repot och GitHub maskerar dem i loggarna. Utan hemligheten `CLOUDFLARE_API_TOKEN` gör arbetsflödet ingenting.
-
 ### Cloudflare Workers Builds
 
-Skapa en Worker med namnet `plainword` från ditt repo i Cloudflares kontrollpanel (Workers & Pages → Create → Import a repository) och ange:
+Cloudflare bygger och driftsätter varje push till `main` från ditt repo. Inget lagras i GitHub och inget kontospecifikt checkas in: `wrangler.jsonc` behåller sina `__NAME__`-platshållare. `tools/setup.mjs --workers-build` letar upp D1-databasen på namn, skapar den bara om den saknas, fyller i platshållarna i `build/` med `tools/render.mjs`, lägger till dokumentationen under `/docs` och kör väntande D1-migreringar. Workern behöver ingen cron-trigger, KV-namnrymd eller R2-bucket, så D1 är den enda resursen som skapas.
 
-- Deploy command: `sh tools/deploy.sh`
-- Build variables and secrets: varje namn i tabellen ovan med ditt värde
-- API token: den token du skapade ovan; den token som Cloudflare skapar själv kan inte köra D1-migreringar
-- Settings → Build → Branch control: stäng av Enable Preview Builds
+I Cloudflares kontrollpanel:
 
-Cloudflare driftsätter sedan varje push till `main`. Använd antingen detta eller GitHub Actions, inte båda, annars driftsätts varje push två gånger.
+1. Workers & Pages → Create → Import a repository och välj repot. Workern måste heta `plainword`. Finns Workern redan: öppna den och gå till Settings → Builds → Connect.
+2. Settings → Builds → Build configuration:
+   - Build command: `npm install --no-audit --no-fund`
+   - Deploy command: `node tools/setup.mjs --workers-build && cd build && npx wrangler deploy`
+   - Production branch: `main`
+3. Settings → Builds → Build variables and secrets: lägg till `PUBLIC_HOST` och övriga namn från tabellen ovan som du använder, som vanliga variabler (`D1_DATABASE_NAME`, `ALIAS_HOST`, `TURNSTILE_*`, `THEME_*`, `SITE_FAMILY`, `RELATED_SITE_HTML`). Sätt inte `D1_DATABASE_ID`; det slås upp. Värdena är inte hemliga och finns kvar till nästa bygge. Ett namn som inte är satt räknas som tomt.
+4. Settings → Builds → API token: skapa en användartoken (My Profile → API Tokens; Workers Builds stöder bara användartokens, inte kontoägda) med Account: Workers Scripts: Edit, Account: D1: Edit och, för värdnamnet, Zone: Workers Routes: Edit på din zon, och välj den här. Den token Cloudflare skapar själv saknar D1. Lägg till Account Settings: Read om token ser flera konton, eller sätt `CLOUDFLARE_ACCOUNT_ID` som build-variabel. Setup skriver in kontot det använde i den renderade `build/wrangler.jsonc`, så den sista driftsättningen använder samma konto som migreringarna; kan det inte avgöra vilket konto som avses stannar det före migreringarna.
+5. Settings → Builds → Branch control: stäng av Enable Preview Builds. Setup skapar och migrerar produktionsresurser, så bara `main` får bygga.
+6. En gång efter första driftsättningen: sätt Worker-hemligheterna (se ovan), `npx wrangler secret put ADMIN_TOKEN --name plainword` och `TURNSTILE_SECRET`. De tas aldrig bort av en driftsättning.
+
+Säkerhetsreglerna i `tools/setup.mjs` ska fortsätta gälla: databasen hittas bara via exakt namn (`D1_DATABASE_NAME`, standard `plainword`) och återanvänds; den skapas bara när den saknas; inget raderas, byter namn, töms eller skapas om; migreringar körs bara mot den databas skriptet hittat; stämmer `D1_DATABASE_ID` inte med den stannar skriptet; token skickas bara till Cloudflare-API:t och wrangler och skrivs aldrig ut. `node tools/setup.mjs --check` (med `CLOUDFLARE_API_TOKEN` satt) läser bara och säger vad som skulle skapas. Alla API-anrop går genom en funktion som testerna i `test/setup.test.js` ersätter med en mock.
+
+Den tidigare driftsättningen med GitHub Actions är borttagen. Repohemligheterna den använde (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_HOST`, `ALIAS_HOST`, `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`, `D1_DATABASE_NAME`, `D1_DATABASE_ID`, `THEME_KEY_PREFIX`, `THEME_COOKIE_DOMAIN`, `SITE_FAMILY`, `RELATED_SITE_HTML`) används inte längre och kan raderas av ägaren när Workers Builds har lyckats driftsätta. Lägg aldrig token, ID:n eller värdnamn i repot.
 
 ## Utveckla
 
@@ -140,10 +138,9 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
 | `ci.yml` | pull requests, `main` och merge queue | `bun install --frozen-lockfile`, `npm test`, torrkörning av `tools/deploy.sh` och `tools/check-addresses.mjs` |
-| `deploy.yml` | push till `main`, manuellt | kör testerna och driftsätter med `tools/deploy.sh` |
 | `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
 | `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
 
-Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue.
+Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
 
 English: see [docs/eng/README.md](docs/eng/README.md).

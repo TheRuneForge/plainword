@@ -107,3 +107,9 @@ GitHub status labels and summary states are metadata, not proof of the underlyin
 
 - Base conclusions on the underlying code, complete review context, full relevant logs, configuration, and reproducible checks—not on status labels alone.
 - State what was directly inspected, what was verified, and what remains uncertain. Never claim a finding is fixed or a check passed without supporting evidence.
+
+## Deployment
+
+- Production deploys through Cloudflare Workers Builds, not GitHub Actions. The Deploy command is `node tools/setup.mjs --workers-build && cd build && npx wrangler deploy`; setup and token steps are in `docs/eng/README.md` under "Cloudflare Workers Builds".
+- Never commit account IDs, database IDs, host names, tokens or secrets; `wrangler.jsonc` keeps its `__NAME__` placeholders, filled in by `tools/render.mjs`. Names of the build variables are listed in `cloudflare.example.env`.
+- `tools/setup.mjs` may hold real production data. It must only look up the D1 database by name and reuse it, create only what is missing, and never delete, rename, empty or recreate anything. Keep all API calls inside its one `api` function and the tests in `test/setup.test.js` passing.
