@@ -125,3 +125,23 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 ```sh
 (cd build && npx wrangler d1 migrations apply DB --local && npx wrangler dev)
 ```
+
+## How the repository is organised
+
+- `src/index.js` is the Worker entry point: routing, protection of `/admin` and the response policy (`src/response-policy.js`). `src/worker.js` holds the public terms and the review flow.
+- `public/` holds the static pages (home page, admin, PWA files and themes).
+- `migrations/` holds the D1 migrations in order, `wrangler.jsonc` the Worker configuration with `__NAME__` placeholders and `cloudflare.example.env` the names of all values.
+- `tools/` has `deploy.sh`, `render.mjs`, `check-addresses.mjs` and the documentation tools (`docs-site.mjs`, `docs-cloudflare.sh`); `scripts/check-production-domain.mjs` checks the production domain.
+- `test/` holds the tests for `node --test`. `.githooks/pre-push` runs the tests, the deployment dry run and the address check before a push (enable it with `git config core.hooksPath .githooks`).
+- `docker/` and `Dockerfile` run the app in a container. `docs/eng` is the English copy of the documentation and `site-docs/` the generated documentation site.
+
+## Continuous integration
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `ci.yml` | pull requests, `main` and the merge queue | `bun install --frozen-lockfile`, `npm test`, a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
+| `deploy.yml` | push to `main`, manually | runs the tests and deploys with `tools/deploy.sh` |
+| `pages.yml` | pull requests, `main` | assembles the documentation with `tools/docs-site.mjs`, builds it with Zensical (`--strict`) and publishes it to GitHub Pages from `main` |
+| `security.yml` | pull requests, `main`, the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
+
+Actions are pinned by commit SHA and recorded in `.github/workflows/actions.lock`. Merging goes through GitHub's native merge queue.

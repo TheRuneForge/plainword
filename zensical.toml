@@ -5,7 +5,7 @@
 [project]
 site_name = "Plainword"
 site_description = "Svenskt uppslagsverk i enkel svenska som jämför vardagligt och officiellt språkbruk."
-repo_url = "https://github.com/DataRunesmith/plainword"
+repo_url = "https://github.com/TheRuneForge/plainword"
 docs_dir = "site-docs"
 nav = [
   { "Start" = "index.md" },

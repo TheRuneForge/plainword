@@ -126,4 +126,24 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 (cd build && npx wrangler d1 migrations apply DB --local && npx wrangler dev)
 ```
 
+## Så är repot uppbyggt
+
+- `src/index.js` är Workerns ingång: routning, skyddet för `/admin` och svarspolicyn (`src/response-policy.js`). `src/worker.js` har de publika termerna och granskningsflödet.
+- `public/` innehåller de statiska sidorna (startsida, admin, PWA-filer och teman).
+- `migrations/` innehåller D1-migreringarna i ordning, `wrangler.jsonc` Worker-konfigurationen med `__NAMN__`-platshållare och `cloudflare.example.env` namnen på alla värden.
+- `tools/` har `deploy.sh`, `render.mjs`, `check-addresses.mjs` och verktygen som bygger dokumentationen (`docs-site.mjs`, `docs-cloudflare.sh`); `scripts/check-production-domain.mjs` kontrollerar produktionsdomänen.
+- `test/` innehåller testerna för `node --test`. `.githooks/pre-push` kör testerna, driftsättningens torrkörning och adresskontrollen innan en push (aktivera med `git config core.hooksPath .githooks`).
+- `docker/` och `Dockerfile` kör appen i en container. `docs/eng` är den engelska kopian av dokumentationen och `site-docs/` den genererade dokumentationssajten.
+
+## Kontinuerlig integration
+
+| Arbetsflöde | Utlösare | Gör |
+|---|---|---|
+| `ci.yml` | pull requests, `main` och merge queue | `bun install --frozen-lockfile`, `npm test`, torrkörning av `tools/deploy.sh` och `tools/check-addresses.mjs` |
+| `deploy.yml` | push till `main`, manuellt | kör testerna och driftsätter med `tools/deploy.sh` |
+| `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
+| `security.yml` | pull requests, `main`, merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
+
+Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue.
+
 English: see [docs/eng/README.md](docs/eng/README.md).
