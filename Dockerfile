@@ -1,14 +1,19 @@
 # Self-hosted copy: the Worker runs in wrangler's local runtime and keeps its
 # data in /data. No Cloudflare account is needed.
-FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+# The latest Ubuntu LTS by digest; Dependabot moves the digest. Node comes from the
+# Ubuntu archive as the unversioned package, so the image gets the series the
+# release ships (22 on 26.04) and the next release's series on its own.
+FROM ubuntu:latest@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 # The Workers runtime refuses to start without the system CA certificates.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+# apt-get upgrade applies the maintenance and security fixes Ubuntu has published
+# since the base image digest was built.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates nodejs npm && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/app
 COPY package.json bun.lock ./
 RUN npm install --global bun@1.4.4 && bun install --frozen-lockfile
 COPY . .
-RUN mkdir -p /data && chown node:node /data /srv
-USER node
+RUN mkdir -p /data && chown ubuntu:ubuntu /data /srv
+USER ubuntu
 VOLUME /data
 EXPOSE 8787
 ENTRYPOINT ["sh", "docker/entrypoint.sh"]

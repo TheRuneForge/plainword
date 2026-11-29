@@ -1,6 +1,7 @@
 // gh actions-lock records immutable commit SHAs for direct and transitive
-// workflow dependencies in actions.lock. Workflow refs stay readable tags;
-// the lockfile is the enforced immutable pin.
+// workflow dependencies in actions.lock. Workflow refs are the same commit SHAs
+// (with a version comment), so the file is reviewable and the lockfile is the
+// check GitHub makes at run time.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

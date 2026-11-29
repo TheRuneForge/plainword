@@ -32,10 +32,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
       - name: Remove stale Semgrep report
         run: rm -f semgrep.sarif
       - name: Run Semgrep
@@ -81,10 +77,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Node from the Ubuntu archive
+        run: sh .github/scripts/ubuntu-toolchain.sh nodejs npm
+      # Bun is not in the Ubuntu archive; it is installed from npm below the home
+      # directory. npm does not run dependency install scripts in every version.
       - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
+        run: |
+          npm install --global --prefix "$HOME/.local" bun@1.4.5
+          bun_package_dir="$HOME/.local/lib/node_modules/bun"
+          if ! "$bun_package_dir/bin/bun.exe" --version; then
+            (cd "$bun_package_dir" && node install.js)
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install locked dependencies for license analysis
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Remove stale Trivy report
