@@ -1,6 +1,5 @@
 // tools/deploy.sh renders a temporary copy, applies D1 migrations and hands
-// the copy to wrangler; the Deploy workflow feeds it every declared value from
-// the repository secrets.
+// the copy to wrangler. tools/setup.mjs does the same for Workers Builds.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -123,46 +122,4 @@ test("hands the Cloudflare account in a values file, or in a file it names, to w
   const named = valuesFile(t, "CLOUDFLARE_ACCOUNT_ID=@account.txt");
   writeFileSync(join(dirname(named), "account.txt"), `${"3".repeat(32)}\r\n`);
   assert.equal(deploy([named, "--dry-run"]).account, "3".repeat(32));
-});
-
-test("the Deploy workflow passes every declared value and the Cloudflare token", () => {
-  const workflow = readFileSync(join(root, ".github/workflows/deploy.yml"), "utf8");
-  for (const name of [...declared, "CLOUDFLARE_API_TOKEN"])
-    assert.ok(
-      workflow.includes(`      ${name}: \${{ secrets.${name} }}\n`),
-      `${name} is missing from the deploy job's env`,
-    );
-  assert.match(workflow, /run: sh tools\/deploy\.sh\n/);
-  // Only the deploy step sees the values, not the install and test steps.
-  assert.doesNotMatch(workflow, /^    env:/m);
-});
-
-// Runs the guard script the workflow calls and returns what it wrote to GITHUB_OUTPUT.
-function guard(secrets) {
-  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
-  try {
-    const out = join(dir, "output");
-    writeFileSync(out, "");
-    const env = { PATH: process.env.PATH, GITHUB_OUTPUT: out, ...secrets };
-    const run = spawnSync("sh", [join(root, "tools/check-deploy-secrets.sh")], { env, encoding: "utf8" });
-    assert.equal(run.status, 0, run.stderr);
-    return readFileSync(out, "utf8");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-test("the Deploy workflow runs the guard script with the three secrets", () => {
-  const workflow = readFileSync(join(root, ".github/workflows/deploy.yml"), "utf8");
-  assert.match(workflow, /run: sh tools\/check-deploy-secrets\.sh\n/);
-  for (const name of ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "PUBLIC_HOST"])
-    assert.ok(workflow.includes(`${name}: \${{ secrets.${name} }}`), `${name} is not passed`);
-});
-
-test("the Deploy workflow only deploys when token, account and host are all set", () => {
-  const names = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "PUBLIC_HOST"];
-  for (let mask = 0; mask < 8; mask++) {
-    const secrets = Object.fromEntries(names.map((name, i) => [name, mask & (1 << i) ? "x" : ""]));
-    assert.equal(guard(secrets), mask === 7 ? "ready=true\n" : "", JSON.stringify(secrets));
-  }
 });
