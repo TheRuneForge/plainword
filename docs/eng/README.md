@@ -108,7 +108,7 @@ The earlier GitHub Actions deploy was removed. The repository secrets it used (`
 ## Develop
 
 ```sh
-bun install --frozen-lockfile
+npm ci
 npm test
 ```
 
@@ -137,7 +137,7 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | pull requests, `main` and the merge queue | `bun install --frozen-lockfile`, `npm run test:coverage` (the tests under c8; the coverage is uploaded as Cobertura to GitHub Code Quality), a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
+| `ci.yml` | pull requests, `main` and the merge queue | `npm ci`, `npm run test:coverage` (the tests under c8; the coverage is uploaded as Cobertura to GitHub Code Quality), a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
 | `pages.yml` | pull requests, `main` | assembles the documentation with `tools/docs-site.mjs`, builds it with Zensical (`--strict`) and publishes it to GitHub Pages from `main` |
 | `security.yml` | pull requests, `main`, the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
 

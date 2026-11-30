@@ -155,19 +155,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node from the Ubuntu archive
-        run: sh .github/scripts/ubuntu-toolchain.sh nodejs npm
-      # Bun is not in the Ubuntu archive; it is installed from npm below the home
-      # directory. npm does not run dependency install scripts in every version.
-      - name: Set up Bun
         run: |
-          npm install --global --prefix "$HOME/.local" bun@1.4.5
-          bun_package_dir="$HOME/.local/lib/node_modules/bun"
-          if ! "$bun_package_dir/bin/bun.exe" --version; then
-            (cd "$bun_package_dir" && node install.js)
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends --allow-downgrades \
+            nodejs=22.22.1+dfsg+~cs22.19.15-1ubuntu1 \
+            npm=9.2.0~ds3-1
+          echo /usr/bin >> "$GITHUB_PATH"
       - name: Install locked dependencies for license analysis
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: npm ci --ignore-scripts
       - name: Remove stale license report
         run: rm -f trivy-license.sarif
       - name: Run Trivy license scan for production dependencies

@@ -18,7 +18,7 @@ const declared = [
 function deploy(args, env = {}, stubs = {}) {
   const dir = mkdtempSync(join(tmpdir(), "deploy-test-"));
   const log = join(dir, "log");
-  for (const name of ["npm", "bun"])
+  for (const name of ["npm"])
     writeFileSync(join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   for (const [name, script] of Object.entries(stubs)) writeFileSync(join(dir, name), script, { mode: 0o755 });
   writeFileSync(

@@ -71,7 +71,7 @@ Public repositories keep details out of the issue: a Dependabot issue carries on
 
 ## Dependencies
 
-Dependabot (`.github/dependabot.yml`) is the only dependency tool. It updates the workflow actions, the Bun packages, the Docker base image digest and compose images, and the Python requirements. It runs weekly, waits 7 days after a release (cooldown), groups minor and patch updates, labels the pull requests `dependencies`, assigns the owner and titles them `chore(deps)`. Toolchains (Node, Python) come from the Ubuntu archive and are not touched by Dependabot. Dependabot cannot enable auto-merge here (that needs `pull_request_target`, which is switched off), so its pull requests go through the queue like any other. After a bump of an action, check that `actions.lock` followed with `gh actions-lock --verify-local`.
+Dependabot (`.github/dependabot.yml`) is the only dependency tool. It updates the workflow actions, the npm packages, the Docker base image digest and compose images, and the Python requirements. It runs weekly, waits 7 days after a release (cooldown), groups minor and patch updates, labels the pull requests `dependencies`, assigns the owner and titles them `chore(deps)`. Toolchains (Node, Python) come from the Ubuntu archive and are not touched by Dependabot. Dependabot cannot enable auto-merge here (that needs `pull_request_target`, which is switched off), so its pull requests go through the queue like any other. After a bump of an action, check that `actions.lock` followed with `gh actions-lock --verify-local`.
 
 ## Code coverage
 
