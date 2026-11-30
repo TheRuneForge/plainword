@@ -5,5 +5,4 @@ description: Check that every GitHub Actions `uses:` reference is pinned to a fu
 
 1. List all `uses:` lines in `.github/workflows/*.yml`.
 2. Report every reference that is not `@<40 hex characters>` (local `./` actions excepted).
-3. Never hand-edit `.github/workflows/actions.lock`; it is machine-generated.
-4. Workflows are changed only by Dependabot. Report findings instead of editing.
+3. Workflows are changed only by Dependabot. Report findings instead of editing.

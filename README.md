@@ -141,6 +141,6 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 | `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
 | `security.yml` | merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
 
-Åtgärderna är fästa vid commit-SHA och finns i `.github/workflows/actions.lock`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+Åtgärderna är fästa vid commit-SHA. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
 
 English: see [docs/eng/README.md](docs/eng/README.md).
