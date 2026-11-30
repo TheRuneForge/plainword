@@ -15,7 +15,3 @@
 
 - `docs/agents/ubuntu-baseline.md` before changing a runner label, a toolchain install or the Dependabot configuration.
 - `docs/agents/repository-automation.md` for labels, assignees, security alert issues and the merge queue.
-
-## Deployment
-
-Production deploys through Cloudflare Workers Builds. Never commit account IDs, database IDs, host names, tokens or secrets. `tools/setup.mjs` may touch production data: it only reuses what exists, creates what is missing, and never deletes, renames, empties or recreates anything.
