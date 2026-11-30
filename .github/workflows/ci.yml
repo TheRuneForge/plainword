@@ -30,7 +30,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - run: sh .github/scripts/ubuntu-toolchain.sh nodejs npm
+      - run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends --allow-downgrades \
+            nodejs=22.22.1+dfsg+~cs22.19.15-1ubuntu1 \
+            npm=9.2.0~ds3-1
+          echo /usr/bin >> "$GITHUB_PATH"
       # Bun is not in the Ubuntu archive; it is installed from npm below the home
       # directory. npm does not run dependency install scripts in every version.
       - run: |
