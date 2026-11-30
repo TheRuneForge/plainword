@@ -10,6 +10,5 @@ Audit `.github/workflows/*.yml` for:
 - Minimal `permissions:` per workflow and job
 - No untrusted input (PR titles, branch names) interpolated into `run:` steps
 - No secrets exposed to pull requests from forks
-- `actions.lock` consistent with the workflows (never hand-edited)
 
 Report findings with file and line. Do not edit.
