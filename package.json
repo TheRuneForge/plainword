@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test"
+    "test": "node --test",
+    "test:coverage": "c8 --reporter=cobertura --reporter=text-summary node --test"
   },
   "devDependencies": {
+    "c8": "12.0.0",
     "wrangler": "4.166.0"
+  },
+  "overrides": {
+    "glob": "^14.0.2",
+    "minimatch": "^11.0.4"
   }
 }
