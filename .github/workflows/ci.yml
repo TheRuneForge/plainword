@@ -36,16 +36,7 @@ jobs:
             nodejs=22.22.1+dfsg+~cs22.19.15-1ubuntu1 \
             npm=9.2.0~ds3-1
           echo /usr/bin >> "$GITHUB_PATH"
-      # Bun is not in the Ubuntu archive; it is installed from npm below the home
-      # directory. npm does not run dependency install scripts in every version.
-      - run: |
-          npm install --global --prefix "$HOME/.local" bun@1.4.4
-          bun_package_dir="$HOME/.local/lib/node_modules/bun"
-          if ! "$bun_package_dir/bin/bun.exe" --version; then
-            (cd "$bun_package_dir" && node install.js)
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: bun install --frozen-lockfile
+      - run: npm ci
       - run: npm run test:coverage
       # The upload is skipped for pull requests from forks, which get a read-only token.
       - name: Upload coverage report

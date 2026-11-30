@@ -65,11 +65,7 @@ for arg in "$@"; do
 done
 
 if [ ! -d node_modules/wrangler ]; then
-  if command -v bun >/dev/null; then
-    bun install --frozen-lockfile
-  else
-    npm install --no-package-lock --no-audit --no-fund
-  fi
+  npm ci --no-audit --no-fund
 fi
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

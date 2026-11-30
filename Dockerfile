@@ -9,8 +9,8 @@ FROM ubuntu:latest@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da
 # since the base image digest was built.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates nodejs npm && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/app
-COPY package.json bun.lock ./
-RUN npm install --global bun@1.4.4 && bun install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 RUN mkdir -p /data && chown ubuntu:ubuntu /data /srv
 USER ubuntu
