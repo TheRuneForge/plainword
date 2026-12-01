@@ -367,7 +367,21 @@ test("--preview works on any branch, and checks the settings like a build", asyn
     assert.match(h.lines.join("\n"), /only checks that it exists/);
     assert.doesNotMatch(h.lines.join("\n"), /reusing/);
   }
-  await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
+  await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "bad host" }), /PUBLIC_HOST has an unexpected shape/);
+});
+
+test("a preview build needs no build variables: without a host name the Worker is rendered without a route", async (t) => {
+  for (const flag of ["--preview", "--postinstall"]) {
+    const file = redirect(t);
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }], env: { PUBLIC_HOST: "", TURNSTILE_HOSTNAMES: "" } });
+    await h.go(flag, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
+    const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+    assert.doesNotMatch(config, /"pattern"/, flag);
+    assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/, flag);
+    assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+    rmSync(file, { force: true });
+  }
+  await assert.rejects(harness(t).go("--workers-build", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
 });
 
 test("the production build runs on main, and outside Workers Builds without a branch name", async (t) => {
@@ -428,7 +442,7 @@ test("exactly one of --workers-build, --preview and --check is accepted", async 
 test("the README gives the preview command that this script is built for, in both languages", () => {
   for (const file of ["README.md", "docs/sv/README.md"]) {
     const doc = readFileSync(join(root, file), "utf8");
-    assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler versions upload"), file);
+    assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler preview"), file);
     assert.doesNotMatch(doc, /turn off Enable Preview Builds|stäng av Enable Preview Builds/, file);
   }
 });

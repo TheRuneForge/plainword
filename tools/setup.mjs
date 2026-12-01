@@ -3,7 +3,7 @@
 // command (see "Cloudflare Workers Builds" in README.md):
 //
 //   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
-//   node tools/setup.mjs --preview && cd build && npx wrangler versions upload
+//   node tools/setup.mjs --preview && cd build && npx wrangler preview
 //   node tools/setup.mjs --check            only look, change nothing
 //   node tools/setup.mjs --postinstall      run by npm after the build command; prepares branch builds
 //
@@ -237,7 +237,7 @@ export async function setup({
   const inWorkersBuilds = (env.WORKERS_CI ?? "").trim() !== "";
   // npm runs --postinstall after "npm install", the build command. It does nothing except in a Workers
   // Builds build of a branch other than main: there it prepares the preview, so the default deploy
-  // command for such branches (wrangler versions upload) finds the rendered copy without any setting.
+  // command for such branches (wrangler preview) finds the rendered copy without any setting.
   if (postinstall && (!inWorkersBuilds || !branch || branch === PRODUCTION_BRANCH)) return;
   const preview = previewFlag || postinstall;
   if (build && ((inWorkersBuilds && !branch) || (branch && branch !== PRODUCTION_BRANCH))) {
@@ -247,7 +247,7 @@ export async function setup({
         : `Workers Builds did not say which branch this build is for (WORKERS_CI_BRANCH), so it is not treated as ${PRODUCTION_BRANCH}. Nothing was changed.`,
     );
   }
-  const { checked, token, account: givenAccount, dbName, pinned, skipDocs } = readConfig(env, build || preview);
+  const { checked, token, account: givenAccount, dbName, pinned, skipDocs } = readConfig(env, build);
   const api = makeApi(fetchImpl, token);
 
   const account = await findAccount(api, givenAccount);
@@ -287,7 +287,7 @@ export async function setup({
   if (!skipDocs) buildDocs({ run, say, root, outDir, env });
   if (preview) {
     if (postinstall) {
-      // wrangler follows this redirect from the repo root, for "versions upload" as well as "deploy".
+      // wrangler follows this redirect from the repo root, for "preview" as well as "deploy".
       mkdirSync(join(root, ".wrangler/deploy"), { recursive: true });
       writeFileSync(join(root, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: "../../build/wrangler.jsonc" })}\n`);
     }
