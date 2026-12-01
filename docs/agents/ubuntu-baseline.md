@@ -40,9 +40,9 @@ The series were read from the Ubuntu archive indexes (`dists/resolute`, `dists/r
 | `python3-venv` | `3.14.*` | `3.14.3-0ubuntu2` | universe | none | `pages.yml` |
 | `python3.14-venv` | `3.14.*` | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `pages.yml` |
 
-The versions could not be installed together on a 26.04 machine when the pins were changed to major.minor: the series come from the exact versions that were read from the archive, and the glob syntax was checked with `apt-get install -s` on another release. The first run of each workflow on `ubuntu-latest` is the check.
+On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The install itself has not been run in an `ubuntu:26.04` container or on the runner.
 
-`python3`, `rustc`, `cargo`, `rustfmt` and `rust-clippy` hold no program themselves: they depend on the package that does (`python3.14`, `rustc-1.93`, `cargo-1.93`, `rustfmt-1.93`, `rust-1.93-clippy`). Those are pinned too, so the pin freezes the program and not only the name. `nodejs` holds its program itself.
+`python3` and `python3-venv` hold no program themselves: they depend on `python3.14` and `python3.14-venv`, which are pinned to the same series. The pin fixes the upstream series only; the Ubuntu revision on the end floats. `nodejs` holds its program itself.
 
 ## The container image
 
