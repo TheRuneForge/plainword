@@ -42,6 +42,7 @@ The two Cloudflare ways use the same values. They are listed in `cloudflare.exam
 | `THEME_KEY_PREFIX` | Name used for the theme setting in the browser, for example `plainword`. |
 | `THEME_COOKIE_DOMAIN` | Optional. A parent domain to share the theme setting with your other sites. |
 | `SITE_FAMILY` | Name shown for the default theme. |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Optional. The Cloudflare Access team domain (`yourteam.cloudflareaccess.com`) and the audience tag of the Access application that protects `/admin`. With them the Worker accepts admin accounts. |
 | `RELATED_SITE_HTML` | Optional. HTML shown on the about page, for example a link to a related site. |
 
 The commands below need Node.js; each step can also be done in the Cloudflare dashboard.
@@ -67,7 +68,9 @@ npx wrangler secret put ADMIN_TOKEN --name plainword
 npx wrangler secret put TURNSTILE_SECRET --name plainword
 ```
 
-`ADMIN_TOKEN` is a long random string of your own choice, used to sign in at `/admin`. Put `/admin` behind Cloudflare Access as well. The tables are created and updated by the files in `migrations/` on every deploy.
+`ADMIN_TOKEN` is a long random string of your own choice, used to sign in at `/admin`. Put `/admin` behind Cloudflare Access as well.
+
+**Admin accounts.** With `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` set, the first person who opens `/admin` through Cloudflare Access sees a setup wizard that offers to create the first admin account for the e-mail address Access signed them in with. The wizard is shown on every visit until an admin account exists, and an admin can open it again to add or remove accounts; the last account cannot be removed. The Worker never trusts a header: it checks the signature, audience, issuer and expiry of the `Cf-Access-Jwt-Assertion` token against the team's keys, so a request that did not pass through Access gets nothing. `ADMIN_TOKEN` keeps working next to the accounts. Without the two values there are no admin accounts and the token is the only way in. Docker has no Access, so there the token is the only way in. The tables are created and updated by the files in `migrations/` on every deploy.
 
 ### From your computer
 

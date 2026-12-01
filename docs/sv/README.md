@@ -42,6 +42,7 @@ De två Cloudflare-sätten använder samma värden. De står i `cloudflare.examp
 | `THEME_KEY_PREFIX` | Namnet som temainställningen sparas under i webbläsaren, till exempel `plainword`. |
 | `THEME_COOKIE_DOMAIN` | Valfritt. En överordnad domän att dela temainställningen med dina andra sajter på. |
 | `SITE_FAMILY` | Namnet som visas för standardtemat. |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Valfritt. Cloudflare Access teamdomän (`yourteam.cloudflareaccess.com`) och målgruppstaggen (audience) för den Access-applikation som skyddar `/admin`. Med dem godtar Workern adminkonton. |
 | `RELATED_SITE_HTML` | Valfritt. HTML som visas på sidan om sajten, till exempel en länk till en besläktad sajt. |
 
 Kommandona nedan kräver Node.js; varje steg går också att göra i Cloudflares kontrollpanel.
@@ -67,7 +68,9 @@ npx wrangler secret put ADMIN_TOKEN --name plainword
 npx wrangler secret put TURNSTILE_SECRET --name plainword
 ```
 
-`ADMIN_TOKEN` är en lång slumpad sträng som du väljer själv och loggar in med på `/admin`. Lägg också `/admin` bakom Cloudflare Access. Tabellerna skapas och uppdateras av filerna i `migrations/` vid varje driftsättning.
+`ADMIN_TOKEN` är en lång slumpad sträng som du väljer själv och loggar in med på `/admin`. Lägg också `/admin` bakom Cloudflare Access.
+
+**Adminkonton.** När `ACCESS_TEAM_DOMAIN` och `ACCESS_AUD` är satta ser den första som öppnar `/admin` via Cloudflare Access en installationsguide som erbjuder att skapa det första adminkontot för den e-postadress Access loggade in med. Guiden visas vid varje besök tills ett adminkonto finns, och en admin kan öppna den igen för att lägga till eller ta bort konton; det sista kontot kan inte tas bort. Workern litar aldrig på en header: den kontrollerar signatur, målgrupp, utfärdare och giltighetstid för `Cf-Access-Jwt-Assertion`-token mot teamets nycklar, så en förfrågan som inte gått genom Access får ingenting. `ADMIN_TOKEN` fungerar vid sidan av kontona. Utan de två värdena finns inga adminkonton och token är enda vägen in. Docker har inget Access, så där är token enda vägen in. Tabellerna skapas och uppdateras av filerna i `migrations/` vid varje driftsättning.
 
 ### Direkt med Wrangler
 

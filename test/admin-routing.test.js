@@ -16,6 +16,7 @@ test("all canonical admin APIs rewrite to existing handlers", () => {
     ["/admin/api/review/7", "/api/admin/review/7"],
     ["/admin/api/terms/7", "/api/admin/terms/7"],
     ["/admin/api/terms/7/status", "/api/admin/terms/7/status"],
+    ["/admin/api/setup", "/api/admin/setup"],
   ]) {
     assert.deepEqual(adminRoute(pathname), { type: "rewrite", pathname: internal });
   }

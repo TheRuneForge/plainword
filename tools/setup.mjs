@@ -65,6 +65,9 @@ const SAFE = {
   // Exact host names: the Worker compares them with the host name Turnstile reports, so no wildcards.
   TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.-]+(, ?[A-Za-z0-9.-]+)*$/,
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
+  // The Access team domain and the application's audience tag; the Worker checks every token against them.
+  ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
+  ACCESS_AUD: /^[a-f0-9]{16,128}$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
   THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,
 };

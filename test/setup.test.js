@@ -129,6 +129,10 @@ test("malformed input is rejected before any request is made", async (t) => {
     [{ PUBLIC_HOST: "bad host/x" }, /PUBLIC_HOST has an unexpected shape/],
     [{ ALIAS_HOST: "-x" }, /ALIAS_HOST/],
     [{ TURNSTILE_HOSTNAMES: 'a.example.com","x":"' }, /TURNSTILE_HOSTNAMES/],
+    [{ ACCESS_TEAM_DOMAIN: "team.example.com" }, /ACCESS_TEAM_DOMAIN/],
+    [{ ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com","x":"' }, /ACCESS_TEAM_DOMAIN/],
+    [{ ACCESS_AUD: "not-hex" }, /ACCESS_AUD/],
+    [{ ACCESS_AUD: 'abc"def' }, /ACCESS_AUD/],
     // The Worker matches the reported host name exactly, so a wildcard would reject every submission.
     [{ TURNSTILE_HOSTNAMES: "*.example.com" }, /TURNSTILE_HOSTNAMES/],
   ];
@@ -386,4 +390,16 @@ test("the README gives the preview command that this script is built for, in bot
     assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler versions upload"), file);
     assert.doesNotMatch(doc, /turn off Enable Preview Builds|stäng av Enable Preview Builds/, file);
   }
+});
+
+test("the Access team domain and audience reach the rendered config, and an unset pair stays empty", async (t) => {
+  const aud = "0123456789abcdef".repeat(4);
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", ACCESS_AUD: aud });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(config, /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+  assert.match(config, new RegExp(`"ACCESS_AUD": "${aud}"`));
+  const none = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await none.go("--workers-build");
+  assert.match(readFileSync(join(none.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_AUD": ""/);
 });
