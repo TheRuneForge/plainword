@@ -309,3 +309,61 @@ test("only the checked, trimmed values are rendered; other settings are passed o
   const about = readFileSync(join(h.outDir, "public/varfor.html"), "utf8");
   assert.ok(about.includes('  <a href="https://x.example">x</a>\n'), "RELATED_SITE_HTML is not trimmed");
 });
+
+test("--preview renders the copy and checks the database, but creates nothing and migrates nothing", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--preview");
+  assert.deepEqual(writes(h), []);
+  assert.deepEqual(h.calls, [], "no wrangler command, so no migration");
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+  assert.match(config, new RegExp(`"account_id": "${ACCOUNT}"`));
+  assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/);
+  assert.match(h.lines.join("\n"), /Preview build: .* No database was created and no migration was applied\./);
+});
+
+test("--preview stops when the database does not exist yet, and creates nothing", async (t) => {
+  const h = harness(t);
+  await assert.rejects(h.go("--preview"), /never creates one/);
+  assert.deepEqual(writes(h), []);
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(readdirOrEmpty(h.outDir), []);
+});
+
+test("--preview with a D1_DATABASE_ID that does not match is refused like the production build", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await assert.rejects(h.go("--preview", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" }), /does not match/);
+  assert.deepEqual(h.calls, []);
+});
+
+test("the production build refuses a branch other than main before anything is requested", async (t) => {
+  for (const branch of ["feature/x", "preview", "Main"]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await assert.rejects(h.go("--workers-build", { WORKERS_CI_BRANCH: branch }), /not main.*--preview/);
+    assert.deepEqual(h.requests, [], `${branch}: no API request`);
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(readdirOrEmpty(h.outDir), []);
+  }
+});
+
+test("the production build runs on main, and without a branch name", async (t) => {
+  for (const extra of [{ WORKERS_CI_BRANCH: "main" }, { WORKERS_CI_BRANCH: " main\n" }, {}]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go("--workers-build", extra);
+    assert.equal(h.calls.length, 1, "the migration runs");
+  }
+});
+
+test("exactly one of --workers-build, --preview and --check is accepted", async (t) => {
+  for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], []]) {
+    await assert.rejects(setup({ argv, env: {} }), /exactly one/);
+  }
+});
+
+test("the README gives the preview command that this script is built for, in both languages", () => {
+  for (const file of ["README.md", "docs/sv/README.md"]) {
+    const doc = readFileSync(join(root, file), "utf8");
+    assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler versions upload"), file);
+    assert.doesNotMatch(doc, /turn off Enable Preview Builds|stäng av Enable Preview Builds/, file);
+  }
+});
