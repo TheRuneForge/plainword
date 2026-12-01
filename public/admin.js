@@ -127,7 +127,8 @@ async function changeSetup(body) {
       body: JSON.stringify(body),
     });
     const s = await loadSetup();
-    if (s?.isAdmin) await loadAll();
+    // Only a claim gives access to the queue and terms; add and remove leave unsaved edits alone.
+    if (body.action === "claim" && s?.isAdmin) await loadAll();
   } catch (err) {
     statusEl.textContent = err.message || String(err);
   }

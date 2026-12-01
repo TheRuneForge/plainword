@@ -621,20 +621,28 @@ async function handleSetupChange(request, env) {
   if (!caller) return json({ error: "Unauthorized" }, { status: 401 });
   const email = cleanEmail(body.email);
   if (!email) return badRequest("Ange en giltig e-postadress.");
+  // A caller who came through Access is checked again inside the statement that changes the table, so
+  // an account removed after the check above cannot still add or remove one. A token holder has no row.
+  const stillAdmin = caller.email ? "EXISTS (SELECT 1 FROM admin_accounts WHERE email = ?)" : "1";
+  const callerArgs = caller.email ? [caller.email] : [];
   if (action === "add") {
-    await env.DB.prepare(`INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) VALUES (?, ?, ?)`)
-      .bind(email, now, caller.email ?? "token")
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) SELECT ?, ?, ? WHERE ${stillAdmin}`,
+    )
+      .bind(email, now, caller.email ?? "token", ...callerArgs)
       .run();
+    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
     return json({ ok: true, email });
   }
   if (email === caller.email) return json({ error: "Du kan inte ta bort ditt eget adminkonto." }, { status: 409 });
   // The last admin cannot be removed: with none left, anyone who gets through Access could claim the first.
   const result = await env.DB.prepare(
-    `DELETE FROM admin_accounts WHERE email = ? AND (SELECT COUNT(*) FROM admin_accounts) > 1`,
+    `DELETE FROM admin_accounts WHERE email = ? AND (SELECT COUNT(*) FROM admin_accounts) > 1 AND ${stillAdmin}`,
   )
-    .bind(email)
+    .bind(email, ...callerArgs)
     .run();
   if (!result.meta.changes) {
+    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
     const exists = await env.DB.prepare(`SELECT 1 AS found FROM admin_accounts WHERE email = ?`).bind(email).first();
     return exists
       ? json({ error: "Det sista adminkontot kan inte tas bort." }, { status: 409 })

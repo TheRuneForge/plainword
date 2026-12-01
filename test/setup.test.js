@@ -468,7 +468,7 @@ test("exactly one of --workers-build, --preview and --check is accepted", async 
 test("the README gives the preview command that this script is built for, in both languages", () => {
   for (const file of ["README.md", "docs/sv/README.md"]) {
     const doc = readFileSync(join(root, file), "utf8");
-    assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler preview"), file);
+    assert.ok(doc.includes("node tools/setup.mjs --preview && npx wrangler preview --config build/wrangler.jsonc"), file);
     assert.doesNotMatch(doc, /turn off Enable Preview Builds|stäng av Enable Preview Builds/, file);
   }
 });

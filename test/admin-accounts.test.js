@@ -203,3 +203,22 @@ test("the wizard status says so when the admin table is missing, instead of fail
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /migreringarna/);
 });
+
+test("an admin removed between the check and the change cannot add or remove an account", async () => {
+  for (const action of ["add", "remove"]) {
+    const e = env();
+    await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+    await post(e, SETUP, { action: "add", email: "second@example.com" }, await as("admin@example.com"));
+    const real = e.DB.prepare;
+    // The caller's row disappears just before the mutating statement runs.
+    e.DB.prepare = (sql) => {
+      if (/^(INSERT OR IGNORE INTO|DELETE FROM) admin_accounts/.test(sql)) e.DB.raw.prepare("DELETE FROM admin_accounts WHERE email = 'second@example.com'").run();
+      return real(sql);
+    };
+    e.DB.raw.prepare("INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) VALUES ('victim@example.com', 'x', 'x')").run();
+    const res = await post(e, SETUP, { action, email: action === "add" ? "late@example.com" : "victim@example.com" }, await as("second@example.com"));
+    assert.equal(res.status, 401, action);
+    const rows = e.DB.raw.prepare("SELECT email FROM admin_accounts ORDER BY email").all().map((r) => r.email);
+    assert.deepEqual(rows, ["admin@example.com", "victim@example.com"], action);
+  }
+});

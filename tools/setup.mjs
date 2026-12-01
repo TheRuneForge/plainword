@@ -3,7 +3,7 @@
 // command (see "Cloudflare Workers Builds" in README.md):
 //
 //   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
-//   node tools/setup.mjs --preview && cd build && npx wrangler preview
+//   node tools/setup.mjs --preview && npx wrangler preview --config build/wrangler.jsonc
 //   node tools/setup.mjs --check            only look, change nothing
 //   node tools/setup.mjs --postinstall      run by npm after the build command; prepares branch builds
 //
