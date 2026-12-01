@@ -314,30 +314,40 @@ test("only the checked, trimmed values are rendered; other settings are passed o
   assert.ok(about.includes('  <a href="https://x.example">x</a>\n'), "RELATED_SITE_HTML is not trimmed");
 });
 
-test("--preview renders the copy and checks the database, but creates nothing and migrates nothing", async (t) => {
-  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+const PREVIEW_UUID = "aaaaaaaa-2222-3333-4444-555555555555";
+
+test("--preview uses a database of its own, never the production one, and migrates only that", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }] });
   await h.go("--preview");
-  assert.deepEqual(writes(h), []);
-  assert.deepEqual(h.calls, [], "no wrangler command, so no migration");
+  assert.deepEqual(writes(h), [], "an existing preview database is reused");
+  assert.equal(h.calls.length, 1, "the migration runs");
   const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
-  assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+  assert.match(config, new RegExp(`"database_id": "${PREVIEW_UUID}"`));
+  assert.match(config, /"database_name": "plainword-preview"/);
+  assert.doesNotMatch(config, new RegExp(UUID));
   assert.match(config, new RegExp(`"account_id": "${ACCOUNT}"`));
   assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/);
-  assert.match(h.lines.join("\n"), /Preview build: .* No database was created and no migration was applied\./);
+  assert.match(h.lines.join("\n"), /Preview build: .* its own database/);
 });
 
-test("--preview stops when the database does not exist yet, and creates nothing", async (t) => {
+test("--preview creates the preview database when it is missing, even if production was never deployed", async (t) => {
   const h = harness(t);
-  await assert.rejects(h.go("--preview"), /never creates one/);
-  assert.deepEqual(writes(h), []);
-  assert.deepEqual(h.calls, []);
-  assert.deepEqual(readdirOrEmpty(h.outDir), []);
+  await h.go("--preview");
+  assert.deepEqual(h.store.map((d) => d.name), ["plainword-preview"]);
+  assert.equal(h.calls.length, 1);
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"database_name": "plainword-preview"/);
 });
 
-test("--preview with a D1_DATABASE_ID that does not match is refused like the production build", async (t) => {
+test("--preview ignores D1_DATABASE_ID, which pins the production database only", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await assert.rejects(h.go("--preview", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" }), /does not match/);
-  assert.deepEqual(h.calls, []);
+  await h.go("--preview", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" });
+  assert.deepEqual(h.store.map((d) => d.name).sort(), ["plainword", "plainword-preview"]);
+});
+
+test("--preview refuses a database name that leaves no room for the suffix", async (t) => {
+  const h = harness(t);
+  await assert.rejects(h.go("--preview", { D1_DATABASE_NAME: "a".repeat(60) }), /too long/);
+  assert.deepEqual(writes(h), []);
 });
 
 test("the production build refuses a branch other than main before anything is requested", async (t) => {
@@ -363,9 +373,8 @@ test("--preview works on any branch, and checks the settings like a build", asyn
   for (const branch of ["feature/x", "main", ""]) {
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
     await h.go("--preview", { WORKERS_CI: "1", WORKERS_CI_BRANCH: branch });
-    assert.deepEqual(h.calls, [], `${JSON.stringify(branch)}: no migration`);
-    assert.match(h.lines.join("\n"), /only checks that it exists/);
-    assert.doesNotMatch(h.lines.join("\n"), /reusing/);
+    assert.equal(h.calls.length, 1, `${JSON.stringify(branch)}: the preview database is migrated`);
+    assert.match(h.lines.join("\n"), /Created D1 database "plainword-preview"/);
   }
   await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "bad host" }), /PUBLIC_HOST has an unexpected shape/);
 });
@@ -378,7 +387,7 @@ test("a preview build needs no build variables: without a host name the Worker i
     const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
     assert.doesNotMatch(config, /"pattern"/, flag);
     assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/, flag);
-    assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+    assert.match(config, /"database_name": "plainword-preview"/);
     rmSync(file, { force: true });
   }
   await assert.rejects(harness(t).go("--workers-build", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
@@ -403,9 +412,9 @@ test("--postinstall on a branch other than main prepares the preview, and points
   const file = redirect(t);
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
   await h.go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
-  assert.deepEqual(writes(h), []);
-  assert.deepEqual(h.calls, [], "no migration");
-  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), new RegExp(`"database_id": "${UUID}"`));
+  assert.deepEqual(h.store.map((d) => d.name).sort(), ["plainword", "plainword-preview"]);
+  assert.equal(h.calls.length, 1, "the preview database is migrated");
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"database_name": "plainword-preview"/);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { configPath: "../../build/wrangler.jsonc" });
 });
 
@@ -419,12 +428,6 @@ test("--postinstall does nothing outside Workers Builds, on main, and when the b
     assert.deepEqual(readdirOrEmpty(h.outDir), []);
     assert.equal(existsSync(file), false);
   }
-});
-
-test("--postinstall on a branch stops when the database does not exist, and writes no redirect", async (t) => {
-  const file = redirect(t);
-  await assert.rejects(harness(t).go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" }), /never creates one/);
-  assert.equal(existsSync(file), false);
 });
 
 test("npm install runs --postinstall only inside Workers Builds, and does not need tools/ to exist otherwise", () => {
