@@ -40,7 +40,7 @@ The series were read from the Ubuntu archive indexes (`dists/resolute`, `dists/r
 | `python3-venv` | `3.14.*` | `3.14.3-0ubuntu2` | universe | none | `pages.yml` |
 | `python3.14-venv` | `3.14.*` | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `pages.yml` |
 
-On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The install itself has not been run in an `ubuntu:26.04` container or on the runner.
+On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The `nodejs` and Python pins were also installed on `ubuntu-latest` by the Docs workflow, which runs on pull requests (it took `python3.14` 3.14.4-1ubuntu0.2, so the revision floats as intended). The `npm` pin runs in `ci.yml` and `security.yml` in the merge queue, and the Docker image build has not been run.
 
 `python3` and `python3-venv` hold no program themselves: they depend on `python3.14` and `python3.14-venv`, which are pinned to the same series. The pin fixes the upstream series only; the Ubuntu revision on the end floats. `nodejs` holds its program itself.
 
