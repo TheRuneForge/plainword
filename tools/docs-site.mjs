@@ -2,17 +2,17 @@
 // Assembles the documentation from README.md, docker/README.md and docs/:
 //
 //   node tools/docs-site.mjs && zensical build    # the site, in site-docs/
+//   node tools/docs-site.mjs <dir>                # the site in another directory, for tests
 //   node tools/docs-site.mjs --wiki <dir>         # the GitHub wiki, in <dir>
 //
 // README.md becomes the start page and docker/README.md the Docker page; docs/
 // is included as it is, except docs/agents/, which is written for coding agents.
-// docs/eng/ is the English mirror: eng/index.md mirrors README.md, eng/docker.md
-// mirrors docker/README.md and the other pages keep the Swedish file names.
+// The documentation is written in English. docs/sv/ is the Swedish copy: sv/README.md mirrors
+// README.md, and the other pages of the copy keep the file names of the English ones.
 // Links between those files are rewritten to the pages they become, and links
 // to anything else in the repo point to the file on GitHub, so every link works
 // on the site and in the wiki. The repo address is repo_url in zensical.toml,
-// and the page titles and their order come from nav there. The README line that
-// links to the site itself ("**Dokumentation:** ...") is left out.
+// and the page titles and their order come from nav there.
 //
 // The wiki is a one-way mirror: its pages are flat (Home, Docker and one page
 // per nav title), with _Sidebar.md for the menu and _Footer.md saying where to
@@ -97,8 +97,8 @@ const resolveWithin = (root, candidate, label, allowRoot = false) => {
 
 
 const wiki = process.argv[2] === "--wiki";
-const outArg = wiki ? process.argv[3] : "site-docs";
-if (!outArg?.trim()) throw new Error("usage: node tools/docs-site.mjs [--wiki <dir>]");
+const outArg = wiki ? process.argv[3] : (process.argv[2] ?? "site-docs");
+if (!outArg?.trim()) throw new Error("usage: node tools/docs-site.mjs [<dir> | --wiki <dir>]");
 const root = realpathSync.native(process.cwd());
 const out = resolveWithin(root, outArg, "output directory");
 let outputStat = null;
@@ -148,12 +148,15 @@ const walk = (dir) => {
 };
 if (existsSync("docs")) walk("docs");
 
-// Wiki page names are flat: the nav title with spaces as hyphens. The English
-// mirror in docs/eng/ gets an "English-" prefix so its pages never collide with
-// the Swedish ones (both have a Home and a Docker page, for example).
-const wikiName = (page) =>
-  (page.startsWith("eng/") ? "English-" : "") +
-  (titles.get(page) ?? posix.basename(page, ".md")).replace(/[\s/]+/g, "-");
+// Wiki page names are flat: the nav title with spaces as hyphens. The Swedish copy in
+// docs/sv/ gets a "Svenska-" prefix so its pages never collide with the English ones
+// (both have a Home and a Docker page, for example).
+const wikiName = (page) => {
+  const title = titles.get(page) ?? posix.basename(page, ".md");
+  // The Swedish start page is titled "Svenska" already.
+  const prefix = page.startsWith("sv/") && !title.startsWith("Svenska") ? "Svenska-" : "";
+  return (prefix + title).replace(/[\s/]+/g, "-");
+};
 const onWiki = (page) => page.endsWith(".md");
 
 const link = (src, dst, target) => {
@@ -171,7 +174,6 @@ const rewrite = (src, dst, text) => {
   let fenced = false;
   return text
     .split("\n")
-    .filter((line) => !(src === "README.md" && line.startsWith("**Dokumentation:**")))
     .map((line) => {
       if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
       if (fenced) return line;
@@ -199,15 +201,15 @@ if (wiki) {
     .filter((page) => [...pages.values()].includes(page))
     .map((page) => {
       const title = page === "index.md" ? "Start" : titles.get(page);
-      return `- [${page.startsWith("eng/") ? `English: ${title}` : title}](${wikiName(page)})`;
+      return `- [${page.startsWith("sv/") && !title.startsWith("Svenska") ? `Svenska: ${title}` : title}](${wikiName(page)})`;
     });
   writeFileSync(
     posix.join(out, "_Sidebar.md"),
-    [...menu, `- [Källkod på GitHub](${repoUrl}#readme)`, ""].join("\n"),
+    [...menu, `- [Source code on GitHub](${repoUrl}#readme)`, ""].join("\n"),
   );
   writeFileSync(
     posix.join(out, "_Footer.md"),
-    `Wikin speglas automatiskt från [repot](${repoUrl}) (\`README.md\`, \`docker/README.md\` och \`docs/\`) vid varje merge till \`main\`. Ändra där; ändringar här skrivs över.\n`,
+    `This wiki is generated from the [repository](${repoUrl}) (\`README.md\`, \`docker/README.md\` and \`docs/\`) by \`node tools/docs-site.mjs --wiki\`. Change the files there; changes made here are overwritten.\n`,
   );
 }
 console.log(`${out}/: ${count} pages`);

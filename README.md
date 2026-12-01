@@ -1,61 +1,63 @@
 # Plainword
 
-Ett svenskt uppslagsverk i enkel svenska som jämför hur ord används i vardagen och i myndighets- och juridiskt språk. Besökare kan föreslå nya ord, men inget publiceras innan en administratör har granskat det.
+A Swedish plain-language reference that compares how terms are used in everyday speech and in official or legal language. Visitors can suggest terms, but nothing is published until an administrator has reviewed it.
 
-Appen är en Cloudflare Worker med D1-databas. Alla inställningar är platshållare av typen `__NAMN__`, så ingen miljöspecifik uppgift ligger i koden: dina egna värden ligger i en fil som git ignorerar, eller i byggvariabler hos Cloudflare.
+The app is a Cloudflare Worker with a D1 database. All settings are `__NAME__` placeholders, so nothing specific to an environment is committed: your own values stay in a file git ignores or in Cloudflare build variables.
 
-## Kör en egen kopia
+## Run your own copy
 
-Det finns tre sätt, och alla ger samma app. Välj ett.
+There are three ways, and they all end in the same app. Pick one.
 
-| Sätt | Du behöver | Körs på |
+| Way | You need | Runs on |
 |---|---|---|
-| [Docker](#docker) | Docker | Din egen dator eller server |
-| [Direkt med Wrangler](#direkt-med-wrangler) | Node.js 24, ett Cloudflare-konto | Cloudflare |
-| [Cloudflare Workers Builds](#cloudflare-workers-builds) | Ett GitHub- eller GitLab-konto, ett Cloudflare-konto | Cloudflare, vid varje push till `main` |
+| [Docker](#docker) | Docker | Your own machine or server |
+| [From your computer](#from-your-computer) | Node.js 22 or newer, a Cloudflare account | Cloudflare |
+| [Cloudflare Workers Builds](#cloudflare-workers-builds) | A GitHub or GitLab account, a Cloudflare account | Cloudflare, on every push to `main` |
 
-Ett GitHub- eller GitLab-konto behövs bara för det sista. För de två första räcker det att ladda ned källkoden som ZIP-fil eller klona den.
+A GitHub or GitLab account is only needed for the last one. For the first two, download the source as a ZIP file or clone it.
 
 ### Docker
 
 ```sh
-ADMIN_TOKEN='en-lång-slumpad-sträng' docker compose up -d
+ADMIN_TOKEN='a-long-random-string' docker compose up -d
 ```
 
-Öppna <http://localhost:8787>. Granskningskön finns på `/admin`; logga in där med token. Databasen sparas i volymen `data`. Sätt `PUBLIC_HOST` för att köra under ett annat värdnamn, och `TURNSTILE_SITE_KEY` och `TURNSTILE_SECRET` för att besökare ska kunna föreslå ord. I stället för att skriva värdena på kommandoraden kan du lägga dem i en fil med namnet `.env` bredvid `compose.yaml`; git ignorerar den.
+Open <http://localhost:8787>. The review queue is at `/admin`; sign in there with the token. The database is kept in the `data` volume. Set `PUBLIC_HOST` to serve it under another host name, and `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to let visitors suggest terms. Instead of typing the values on the command line you can put them in a file named `.env` next to `compose.yaml`; git ignores it.
 
-Porten publiceras bara på den här datorn. För att nå appen från andra datorer sätter du en omvänd proxy med HTTPS framför den; `BIND_ADDRESS=0.0.0.0` publicerar porten okrypterad på alla nätverksgränssnitt, så använd det bara i ett nätverk du litar på. Använd Docker Engine 28.3.3 eller senare; äldre versioner låter andra datorer i samma nätverk nå portar som publicerats på 127.0.0.1.
+The port is published on this machine only. To reach the app from other machines, put a reverse proxy with HTTPS in front of it; `BIND_ADDRESS=0.0.0.0` publishes the port on every network interface without encryption, so use that on a trusted network only. Use Docker Engine 28.3.3 or later; older versions let other hosts on the same network reach ports published on 127.0.0.1.
 
-### Dina värden hos Cloudflare
+The image has a health check that asks the app for the start page. `docker ps` shows `healthy` once the database migrations are applied and the Worker is up, which takes up to about a minute and a half.
 
-De två Cloudflare-sätten använder samma värden. De står i `cloudflare.example.env`:
+### Your values on Cloudflare
 
-| Namn | Värde |
+The two Cloudflare ways use the same values. They are listed in `cloudflare.example.env`:
+
+| Name | Value |
 |---|---|
-| `PUBLIC_HOST` | Värdnamnet som sajten körs på, till exempel `terms.example.com`. Domänen måste finnas i ditt Cloudflare-konto. |
-| `ALIAS_HOST` | Valfritt. Ett andra värdnamn som skickar vidare till `PUBLIC_HOST`. |
-| `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Namn och ID för din D1-databas. |
-| `TURNSTILE_SITE_KEY` | Webbplatsnyckeln för en Turnstile-widget. Utan den kan besökare inte föreslå ord. |
-| `TURNSTILE_HOSTNAMES` | Värdnamnen som widgeten får användas på, åtskilda med komma; normalt samma som `PUBLIC_HOST`. |
-| `THEME_KEY_PREFIX` | Namnet som temainställningen sparas under i webbläsaren, till exempel `plainword`. |
-| `THEME_COOKIE_DOMAIN` | Valfritt. En överordnad domän att dela temainställningen med dina andra sajter på. |
-| `SITE_FAMILY` | Namnet som visas för standardtemat. |
-| `RELATED_SITE_HTML` | Valfritt. HTML som visas på sidan om sajten, till exempel en länk till en besläktad sajt. |
+| `PUBLIC_HOST` | The host name the site is served on, for example `terms.example.com`. The domain must be in your Cloudflare account. |
+| `ALIAS_HOST` | Optional. A second host name that redirects to `PUBLIC_HOST`. |
+| `D1_DATABASE_NAME`, `D1_DATABASE_ID` | Name and ID of your D1 database. |
+| `TURNSTILE_SITE_KEY` | Site key of a Turnstile widget. Without it visitors cannot suggest terms. |
+| `TURNSTILE_HOSTNAMES` | The host names the widget is allowed on, comma separated; normally the same as `PUBLIC_HOST`. |
+| `THEME_KEY_PREFIX` | Name used for the theme setting in the browser, for example `plainword`. |
+| `THEME_COOKIE_DOMAIN` | Optional. A parent domain to share the theme setting with your other sites. |
+| `SITE_FAMILY` | Name shown for the default theme. |
+| `RELATED_SITE_HTML` | Optional. HTML shown on the about page, for example a link to a related site. |
 
-Kommandona nedan kräver Node.js; varje steg går också att göra i Cloudflares kontrollpanel.
+The commands below need Node.js; each step can also be done in the Cloudflare dashboard.
 
-Gör detta en gång, före första driftsättningen:
+Do this once, before the first deploy:
 
-1. Skapa databasen. Kommandot skriver ut dess ID:
+1. Create the database. The command prints its ID:
 
    ```sh
    npx wrangler d1 create plainword
    ```
 
-2. Skapa en Turnstile-widget för `PUBLIC_HOST` i Cloudflares kontrollpanel och notera dess webbplatsnyckel och hemliga nyckel.
-3. Skapa en API-token för driftsättning från mallen "Edit Cloudflare Workers" och lägg till behörigheten Account: D1: Edit. Den är värdet för `CLOUDFLARE_API_TOKEN` nedan.
+2. Create a Turnstile widget for `PUBLIC_HOST` in the Cloudflare dashboard and note its site key and secret key.
+3. Create an API token for deploying, from the "Edit Cloudflare Workers" template, and add the permission Account: D1: Edit. It is the value of `CLOUDFLARE_API_TOKEN` below.
 
-Och detta en gång, efter första driftsättningen. Varje kommando frågar efter värdet; hemligheterna ligger kvar vid senare driftsättningar:
+And this once, after the first deploy. Each command asks for the value; the secrets stay in place across later deploys:
 
 ```sh
 npx wrangler secret put ADMIN_TOKEN --name plainword
@@ -65,15 +67,15 @@ npx wrangler secret put ADMIN_TOKEN --name plainword
 npx wrangler secret put TURNSTILE_SECRET --name plainword
 ```
 
-`ADMIN_TOKEN` är en lång slumpad sträng som du väljer själv och loggar in med på `/admin`. Lägg också `/admin` bakom Cloudflare Access. Tabellerna skapas och uppdateras av filerna i `migrations/` vid varje driftsättning.
+`ADMIN_TOKEN` is a long random string of your own choice, used to sign in at `/admin`. Put `/admin` behind Cloudflare Access as well. The tables are created and updated by the files in `migrations/` on every deploy.
 
-### Direkt med Wrangler
+### From your computer
 
 ```sh
 cp cloudflare.example.env .cloudflare.env
 ```
 
-Fyll i `.cloudflare.env` (git ignorerar alla `*.env`-filer utom exemplet), logga in en gång och driftsätt:
+Fill in `.cloudflare.env` (git ignores every `*.env` file except the example), sign in once and deploy:
 
 ```sh
 npx wrangler login
@@ -83,64 +85,64 @@ npx wrangler login
 sh tools/deploy.sh .cloudflare.env
 ```
 
-Kör det sista kommandot igen när du vill driftsätta en nyare version. `tools/deploy.sh` fyller i värdena i en tillfällig kopia, bygger dokumentationen till `/docs` om python3 finns, kör nya databasmigreringar, driftsätter kopian och tar bort den. Extra argument går vidare till `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` bygger utan att röra databasen eller ladda upp något. Om `.cloudflare.env` också har raderna `CLOUDFLARE_API_TOKEN=...` och `CLOUDFLARE_ACCOUNT_ID=...` används de, och `wrangler login` behövs inte; om någon av de två redan är exporterad i skalet går det värdet före filen.
+Run the last command again whenever you want to deploy a newer version. `tools/deploy.sh` fills the values into a temporary copy, builds the documentation into `/docs` if python3 is installed, applies new database migrations, deploys the copy and removes it. Extra arguments go to `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` builds without touching the database or uploading. If `.cloudflare.env` also has the lines `CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...`, they are used and `wrangler login` is not needed; if either of the two is already exported in your shell, that value wins over the file.
 
 ### Cloudflare Workers Builds
 
-Cloudflare bygger och driftsätter varje push till `main` från ditt repo. Inget lagras i GitHub och inget kontospecifikt checkas in: `wrangler.jsonc` behåller sina `__NAME__`-platshållare. `tools/setup.mjs --workers-build` letar upp D1-databasen på namn, skapar den bara om den saknas, fyller i platshållarna i `build/` med `tools/render.mjs`, lägger till dokumentationen under `/docs` och kör väntande D1-migreringar. Workern behöver ingen cron-trigger, KV-namnrymd eller R2-bucket, så D1 är den enda resursen som skapas.
+Cloudflare builds and deploys every push to `main` from your repository. Nothing is stored in GitHub, and nothing account specific is committed: `wrangler.jsonc` keeps its `__NAME__` placeholders. `tools/setup.mjs --workers-build` looks up the D1 database by name, creates it only if it does not exist, renders the placeholders into `build/` with `tools/render.mjs`, adds the documentation under `/docs` and applies pending D1 migrations. The Worker needs no cron trigger, KV namespace or R2 bucket, so D1 is the only resource created.
 
-I Cloudflares kontrollpanel:
+In the Cloudflare dashboard:
 
-1. Workers & Pages → Create → Import a repository och välj repot. Workern måste heta `plainword`. Finns Workern redan: öppna den och gå till Settings → Builds → Connect.
+1. Workers & Pages → Create → Import a repository, and pick this repository. The Worker must be named `plainword`. If the Worker already exists, open it, then Settings → Builds → Connect.
 2. Settings → Builds → Build configuration:
    - Build command: `npm install --no-audit --no-fund`
    - Deploy command: `node tools/setup.mjs --workers-build && cd build && npx wrangler deploy`
    - Production branch: `main`
-3. Settings → Builds → Build variables and secrets: lägg till `PUBLIC_HOST` och övriga namn från tabellen ovan som du använder, som vanliga variabler (`D1_DATABASE_NAME`, `ALIAS_HOST`, `TURNSTILE_*`, `THEME_*`, `SITE_FAMILY`, `RELATED_SITE_HTML`). Sätt inte `D1_DATABASE_ID`; det slås upp. Värdena är inte hemliga och finns kvar till nästa bygge. Ett namn som inte är satt räknas som tomt.
-4. Settings → Builds → API token: skapa en användartoken (My Profile → API Tokens; Workers Builds stöder bara användartokens, inte kontoägda) med Account: Workers Scripts: Edit, Account: D1: Edit och, för värdnamnet, Zone: Workers Routes: Edit på din zon, och välj den här. Den token Cloudflare skapar själv saknar D1. Lägg till Account Settings: Read om token ser flera konton, eller sätt `CLOUDFLARE_ACCOUNT_ID` som build-variabel. Setup skriver in kontot det använde i den renderade `build/wrangler.jsonc`, så den sista driftsättningen använder samma konto som migreringarna; kan det inte avgöra vilket konto som avses stannar det före migreringarna.
-5. Settings → Builds → Branch control: stäng av Enable Preview Builds. Setup skapar och migrerar produktionsresurser, så bara `main` får bygga.
-6. En gång efter första driftsättningen: sätt Worker-hemligheterna (se ovan), `npx wrangler secret put ADMIN_TOKEN --name plainword` och `TURNSTILE_SECRET`. De tas aldrig bort av en driftsättning.
+3. Settings → Builds → Build variables and secrets: add `PUBLIC_HOST` and the other names from the table above that you use, as plain variables (`D1_DATABASE_NAME`, `ALIAS_HOST`, `TURNSTILE_*`, `THEME_*`, `SITE_FAMILY`, `RELATED_SITE_HTML`). Do not set `D1_DATABASE_ID`; it is looked up. The values are not secret and stay saved for later builds. A name that is not set counts as empty; a value that is set must be correct.
+4. Settings → Builds → API token: create a user token (My Profile → API Tokens; Workers Builds supports user tokens only, not account-owned ones) with Account: Workers Scripts: Edit, Account: D1: Edit and, for the host name, Zone: Workers Routes: Edit on your zone, and select it here. The token Cloudflare creates by itself has no D1 permission. Add Account Settings: Read if the token can see more than one account, or set `CLOUDFLARE_ACCOUNT_ID` as a build variable. Setup writes the account it used into the rendered `build/wrangler.jsonc`, so the final deploy uses the same account as the migrations; if it cannot tell the accounts apart it stops before migrating.
+5. Settings → Builds → Branch control: turn off Enable Preview Builds. Setup creates and migrates production resources, so only `main` may build.
+6. Once, after the first deploy, set the Worker secrets (see above): `npx wrangler secret put ADMIN_TOKEN --name plainword` and `TURNSTILE_SECRET`. Deploys never remove them.
 
-Säkerhetsreglerna i `tools/setup.mjs` ska fortsätta gälla: databasen hittas bara via exakt namn (`D1_DATABASE_NAME`, standard `plainword`) och återanvänds; den skapas bara när den saknas; inget raderas, byter namn, töms eller skapas om; migreringar körs bara mot den databas skriptet hittat; stämmer `D1_DATABASE_ID` inte med den stannar skriptet; token skickas bara till Cloudflare-API:t och wrangler och skrivs aldrig ut. `node tools/setup.mjs --check` (med `CLOUDFLARE_API_TOKEN` satt) läser bara och säger vad som skulle skapas. Alla API-anrop går genom en funktion som testerna i `test/setup.test.js` ersätter med en mock.
+Safety rules of `tools/setup.mjs`, which must stay true: the database is found only by its exact name (`D1_DATABASE_NAME`, default `plainword`) and reused; it is created only when absent; nothing is deleted, renamed, emptied or recreated; migrations (`wrangler d1 migrations apply DB --remote`) run only against the database it resolved; if `D1_DATABASE_ID` is set and does not match that database, it stops; the token is only sent to the Cloudflare API and wrangler, never printed. `node tools/setup.mjs --check` (with `CLOUDFLARE_API_TOKEN` set) only reads and says what would be created. All API calls go through one function, which the tests in `test/setup.test.js` replace with a mock.
 
-Den tidigare driftsättningen med GitHub Actions är borttagen. Repohemligheterna den använde (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_HOST`, `ALIAS_HOST`, `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`, `D1_DATABASE_NAME`, `D1_DATABASE_ID`, `THEME_KEY_PREFIX`, `THEME_COOKIE_DOMAIN`, `SITE_FAMILY`, `RELATED_SITE_HTML`) används inte längre och kan raderas av ägaren när Workers Builds har lyckats driftsätta. Lägg aldrig token, ID:n eller värdnamn i repot.
+The earlier GitHub Actions deploy was removed. The repository secrets it used (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_HOST`, `ALIAS_HOST`, `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`, `D1_DATABASE_NAME`, `D1_DATABASE_ID`, `THEME_KEY_PREFIX`, `THEME_COOKIE_DOMAIN`, `SITE_FAMILY`, `RELATED_SITE_HTML`) are no longer used and can be deleted by the owner once Workers Builds has deployed successfully. Never put tokens, IDs or host names in the repository.
 
-## Utveckla
+## Develop
 
 ```sh
 npm ci
 npm test
 ```
 
-Prova lokalt utan Docker genom att rendera en kopia med dina värden och starta den:
+To try it locally without Docker, render a copy with your values and start it:
 
 ```sh
 node tools/render.mjs .cloudflare.env build
 ```
 
-Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i repot eller en katalog under systemets temp-katalog, och en overlay-katalog måste ligga under arbetskatalogen, repot eller temp-katalogen. Verktyget tömmer hela utdatakatalogen innan det skriver: allt som ligger där raderas, så lägg inga egna filer i den. Katalogerna på vägen dit måste ägas av dig och får inte vara skrivbara för andra (`chmod go-w`); en katalog som verktyget skapar själv är privat.
+The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in the repository or a directory below the system temp directory, and an overlay directory must be below the working directory, the repository or the temp directory. The tool empties the whole output directory before it writes: everything in it is deleted, so keep none of your own files there. The directories on the way to it must belong to you and must not be writable by others (`chmod go-w`); a directory the tool creates itself is private.
 
 ```sh
 (cd build && npx wrangler d1 migrations apply DB --local && npx wrangler dev)
 ```
 
-## Så är repot uppbyggt
+## How the repository is organised
 
-- `src/index.js` är Workerns ingång: routning, skyddet för `/admin` och svarspolicyn (`src/response-policy.js`). `src/worker.js` har de publika termerna och granskningsflödet.
-- `public/` innehåller de statiska sidorna (startsida, admin, PWA-filer och teman).
-- `migrations/` innehåller D1-migreringarna i ordning, `wrangler.jsonc` Worker-konfigurationen med `__NAMN__`-platshållare och `cloudflare.example.env` namnen på alla värden.
-- `tools/` har `deploy.sh`, `render.mjs`, `check-addresses.mjs` och verktygen som bygger dokumentationen (`docs-site.mjs`, `docs-cloudflare.sh`); `scripts/check-production-domain.mjs` kontrollerar produktionsdomänen.
-- `test/` innehåller testerna för `node --test`. `.githooks/pre-push` kör testerna, driftsättningens torrkörning och adresskontrollen innan en push (aktivera med `git config core.hooksPath .githooks`).
-- `docker/` och `Dockerfile` kör appen i en container. `docs/eng` är den engelska kopian av dokumentationen och `site-docs/` den genererade dokumentationssajten.
+- `src/index.js` is the Worker entry point: routing, protection of `/admin` and the response policy (`src/response-policy.js`). `src/worker.js` holds the public terms and the review flow.
+- `public/` holds the static pages (home page, admin, PWA files and themes).
+- `migrations/` holds the D1 migrations in order, `wrangler.jsonc` the Worker configuration with `__NAME__` placeholders and `cloudflare.example.env` the names of all values.
+- `tools/` has `deploy.sh`, `render.mjs`, `check-addresses.mjs` and the documentation tools (`docs-site.mjs`, `docs-cloudflare.sh`); `scripts/check-production-domain.mjs` checks the production domain.
+- `test/` holds the tests for `node --test`. `.githooks/pre-push` runs the tests, the deployment dry run and the address check before a push (enable it with `git config core.hooksPath .githooks`).
+- `docker/` and `Dockerfile` run the app in a container. The documentation is written in English; `docs/sv` is the Swedish copy and `site-docs/` the generated documentation site.
 
-## Kontinuerlig integration
+## Continuous integration
 
-| Arbetsflöde | Utlösare | Gör |
+| Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | merge queue | `npm ci`, `npm run test:coverage` (testerna med c8; täckningen laddas upp som Cobertura till GitHub Code Quality), torrkörning av `tools/deploy.sh` och `tools/check-addresses.mjs` |
-| `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
-| `security.yml` | merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
+| `ci.yml` | the merge queue | `npm ci`, `npm run test:coverage` (the tests under c8; the coverage is uploaded as Cobertura to GitHub Code Quality), a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
+| `pages.yml` | pull requests, `main` | assembles the documentation with `tools/docs-site.mjs`, builds it with Zensical (`--strict`) and publishes it to GitHub Pages from `main` |
+| `security.yml` | the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
 
-Åtgärderna är fästa vid commit-SHA. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+Actions are pinned by commit SHA. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js and Python come from APT packages pinned to major.minor; the rule is in `docs/agents/ubuntu-baseline.md`. Merging goes through GitHub's native merge queue. Labels, assignees, security alerts and the dependency tools are described in `docs/agents/repository-automation.md`.
 
-English: see [docs/eng/README.md](docs/eng/README.md).
+Svenska: se [docs/sv/README.md](docs/sv/README.md).

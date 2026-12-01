@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Setup for Cloudflare Workers Builds. Run it as the first part of the Deploy
-// command (see "Cloudflare Workers Builds" in docs/eng/README.md):
+// command (see "Cloudflare Workers Builds" in README.md):
 //
 //   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
 //   node tools/setup.mjs --check            only look, change nothing
