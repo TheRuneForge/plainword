@@ -9,7 +9,10 @@
 // The first line is the Deploy command, for the production branch. The second is the command for
 // builds of other branches (preview builds): it renders the same copy and checks that the database
 // exists, but never creates a database and never applies a migration. --workers-build refuses to run
-// when Workers Builds says the branch is not main, so a preview build cannot touch production.
+// when Workers Builds says the branch is not main (or does not say), so a preview build run with the
+// production command stops before it touches anything. The guard is a safety net against a wrong
+// command, not a barrier against a branch whose own copy of this script has been changed: a branch
+// build runs that branch's code with the build token.
 //
 // It finds the D1 database named by D1_DATABASE_NAME (default "plainword") and
 // creates it only when no database with exactly that name exists. Nothing is
@@ -222,9 +225,16 @@ export async function setup({
   const preview = argv.includes("--preview");
   if ([check, build, preview].filter(Boolean).length !== 1) throw new SetupError("Use exactly one of --workers-build, --preview or --check.");
   // Workers Builds names the branch it builds. Production resources are only created and migrated for main.
+  // Outside Workers Builds (WORKERS_CI is not set) there is no branch to check. Inside it, a build whose
+  // branch is unknown is refused as well, so the guard does not depend on one variable being present.
   const branch = (env.WORKERS_CI_BRANCH ?? "").trim();
-  if (build && branch && branch !== PRODUCTION_BRANCH) {
-    throw new SetupError(`This build is for the branch "${branch}", not ${PRODUCTION_BRANCH}. Production is only deployed from ${PRODUCTION_BRANCH}; use node tools/setup.mjs --preview as the command for other branches.`);
+  const inWorkersBuilds = (env.WORKERS_CI ?? "").trim() !== "";
+  if (build && ((inWorkersBuilds && !branch) || (branch && branch !== PRODUCTION_BRANCH))) {
+    throw new SetupError(
+      branch
+        ? `This build is for the branch "${branch}", not ${PRODUCTION_BRANCH}. Production is only deployed from ${PRODUCTION_BRANCH}; use node tools/setup.mjs --preview as the command for other branches.`
+        : `Workers Builds did not say which branch this build is for (WORKERS_CI_BRANCH), so it is not treated as ${PRODUCTION_BRANCH}. Nothing was changed.`,
+    );
   }
   const { checked, token, account: givenAccount, dbName, pinned, skipDocs } = readConfig(env, build || preview);
   const api = makeApi(fetchImpl, token);
@@ -244,7 +254,13 @@ export async function setup({
     throw new SetupError(`No D1 database named "${dbName}" exists, and a preview build never creates one. Deploy ${PRODUCTION_BRANCH} first.`);
   }
   const database = found ? requireId(found) : await createDatabase(api, account, dbName);
-  say(found ? `D1 database "${dbName}" exists; reusing it.` : `Created D1 database "${dbName}".`);
+  say(
+    preview
+      ? `Found D1 database "${dbName}"; a preview build only checks that it exists.`
+      : found
+        ? `D1 database "${dbName}" exists; reusing it.`
+        : `Created D1 database "${dbName}".`,
+  );
 
   // Render a copy with the build variables. The renderer only gets the
   // declared settings, never the token.

@@ -346,8 +346,28 @@ test("the production build refuses a branch other than main before anything is r
   }
 });
 
-test("the production build runs on main, and without a branch name", async (t) => {
-  for (const extra of [{ WORKERS_CI_BRANCH: "main" }, { WORKERS_CI_BRANCH: " main\n" }, {}]) {
+test("inside Workers Builds the production build also refuses an unknown branch", async (t) => {
+  for (const extra of [{ WORKERS_CI: "1" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "  " }]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await assert.rejects(h.go("--workers-build", extra), /did not say which branch/);
+    assert.deepEqual(h.requests, []);
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("--preview works on any branch, and checks the settings like a build", async (t) => {
+  for (const branch of ["feature/x", "main", ""]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go("--preview", { WORKERS_CI: "1", WORKERS_CI_BRANCH: branch });
+    assert.deepEqual(h.calls, [], `${JSON.stringify(branch)}: no migration`);
+    assert.match(h.lines.join("\n"), /only checks that it exists/);
+    assert.doesNotMatch(h.lines.join("\n"), /reusing/);
+  }
+  await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
+});
+
+test("the production build runs on main, and outside Workers Builds without a branch name", async (t) => {
+  for (const extra of [{ WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" }, { WORKERS_CI_BRANCH: "main" }, { WORKERS_CI_BRANCH: " main\n" }, {}]) {
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
     await h.go("--workers-build", extra);
     assert.equal(h.calls.length, 1, "the migration runs");
