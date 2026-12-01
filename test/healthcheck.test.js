@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { probe, readPort } from "../docker/healthcheck.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -19,40 +21,58 @@ test("the entrypoint writes the port wrangler binds to, where the health check r
   const entrypoint = readFileSync(join(root, "docker/entrypoint.sh"), "utf8");
   assert.match(entrypoint, /printf '%s\\n' "\$\{PORT:-8787\}" >\/tmp\/wrangler-port/);
   assert.ok(entrypoint.indexOf(">/tmp/wrangler-port") < entrypoint.indexOf("exec npx wrangler dev"));
+  assert.match(readFileSync(join(root, "docker/healthcheck.mjs"), "utf8"), /"\/tmp\/wrangler-port"/);
 });
 
-// The script reads the one fixed file the entrypoint writes, so the test writes it too and puts back
-// what was there before.
-const PORT_FILE = "/tmp/wrangler-port";
-const before = existsSync(PORT_FILE) ? readFileSync(PORT_FILE) : null;
-test.after(() => (before === null ? rmSync(PORT_FILE, { force: true }) : writeFileSync(PORT_FILE, before)));
-
-// Runs the health check against a server answering with `status`, or against a closed port.
-async function check(status) {
+// A server on a free loopback port that answers every request with `status`.
+async function serve(status, run) {
   const server = http.createServer((request, response) => {
-    response.writeHead(status ?? 200, status >= 300 && status < 400 ? { location: "/elsewhere" } : {});
+    response.writeHead(status, status >= 300 && status < 400 ? { location: "/elsewhere" } : {});
     response.end("x");
   });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
   try {
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
-    const { port } = server.address();
-    if (status === null) await new Promise((done) => server.close(done));
-    writeFileSync(PORT_FILE, `${port}\n`);
-    const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
-    return await new Promise((done) => child.on("exit", done));
+    return await run(server.address().port);
   } finally {
     server.close();
   }
 }
 
-test("a 200 answer from the port in the port file is healthy", async () => {
-  assert.equal(await check(200), 0);
+test("a 2xx answer is healthy", async () => {
+  assert.equal(await serve(200, probe), true);
+  assert.equal(await serve(204, probe), true);
 });
 
 test("a redirect, a client error and a server error are not healthy", async () => {
-  for (const status of [302, 404, 500]) assert.equal(await check(status), 1, `status ${status}`);
+  for (const status of [302, 404, 500]) assert.equal(await serve(status, probe), false, `status ${status}`);
 });
 
 test("nothing listening on the port is not healthy", async () => {
-  assert.equal(await check(null), 1);
+  const port = await serve(200, (p) => p);
+  assert.equal(await probe(port), false);
+});
+
+test("the port comes from the port file, and falls back to the default for a missing or invalid file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "plainword-health-"));
+  try {
+    const file = join(dir, "port");
+    writeFileSync(file, "9123\n");
+    assert.equal(readPort(file), 9123);
+    for (const content of ["not-a-port", "0", "70000", "1.5", ""]) {
+      writeFileSync(file, content);
+      assert.equal(readPort(file), 8787, JSON.stringify(content));
+    }
+    assert.equal(readPort(join(dir, "missing")), 8787);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("importing the script does not run the check", () => {
+  const result = spawnSync("node", ["--input-type=module", "-e", 'await import("./docker/healthcheck.mjs")'], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
 });
