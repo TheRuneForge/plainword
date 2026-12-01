@@ -378,8 +378,49 @@ test("the production build runs on main, and outside Workers Builds without a br
   }
 });
 
+function redirect(t) {
+  const file = join(root, ".wrangler/deploy/config.json");
+  rmSync(file, { force: true });
+  t.after(() => rmSync(file, { force: true }));
+  return file;
+}
+
+test("--postinstall on a branch other than main prepares the preview, and points wrangler at the copy", async (t) => {
+  const file = redirect(t);
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
+  assert.deepEqual(writes(h), []);
+  assert.deepEqual(h.calls, [], "no migration");
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), new RegExp(`"database_id": "${UUID}"`));
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { configPath: "../../build/wrangler.jsonc" });
+});
+
+test("--postinstall does nothing outside Workers Builds, on main, and when the branch is unknown", async (t) => {
+  const file = redirect(t);
+  for (const extra of [{}, { WORKERS_CI_BRANCH: "feature/x" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" }, { WORKERS_CI: "1" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: " " }]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go("--postinstall", extra);
+    assert.deepEqual(h.requests, [], JSON.stringify(extra));
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(readdirOrEmpty(h.outDir), []);
+    assert.equal(existsSync(file), false);
+  }
+});
+
+test("--postinstall on a branch stops when the database does not exist, and writes no redirect", async (t) => {
+  const file = redirect(t);
+  await assert.rejects(harness(t).go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" }), /never creates one/);
+  assert.equal(existsSync(file), false);
+});
+
+test("npm install runs --postinstall only inside Workers Builds, and does not need tools/ to exist otherwise", () => {
+  const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.match(scripts.postinstall, /^node -e "if\(process\.env\.WORKERS_CI\)/);
+  assert.match(scripts.postinstall, /tools\/setup\.mjs.*--postinstall/);
+});
+
 test("exactly one of --workers-build, --preview and --check is accepted", async (t) => {
-  for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], []]) {
+  for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], ["--postinstall", "--preview"], []]) {
     await assert.rejects(setup({ argv, env: {} }), /exactly one/);
   }
 });

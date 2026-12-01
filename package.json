@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "postinstall": "node -e \"if(process.env.WORKERS_CI){const r=require('node:child_process').spawnSync(process.execPath,['tools/setup.mjs','--postinstall'],{stdio:'inherit'});process.exit(r.status??1)}\"",
     "test": "node --test",
     "test:coverage": "c8 --reporter=cobertura --reporter=text-summary node --test"
   },

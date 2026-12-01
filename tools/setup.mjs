@@ -5,6 +5,7 @@
 //   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
 //   node tools/setup.mjs --preview && cd build && npx wrangler versions upload
 //   node tools/setup.mjs --check            only look, change nothing
+//   node tools/setup.mjs --postinstall      run by npm after the build command; prepares branch builds
 //
 // The first line is the Deploy command, for the production branch. The second is the command for
 // builds of other branches (preview builds): it renders the same copy and checks that the database
@@ -26,7 +27,7 @@
 // The build token arrives as CLOUDFLARE_API_TOKEN. It is only sent to the
 // Cloudflare API and to wrangler through the environment, and is never printed.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -226,13 +227,19 @@ export async function setup({
 } = {}) {
   const check = argv.includes("--check");
   const build = argv.includes("--workers-build");
-  const preview = argv.includes("--preview");
-  if ([check, build, preview].filter(Boolean).length !== 1) throw new SetupError("Use exactly one of --workers-build, --preview or --check.");
+  const previewFlag = argv.includes("--preview");
+  const postinstall = argv.includes("--postinstall");
+  if ([check, build, previewFlag, postinstall].filter(Boolean).length !== 1) throw new SetupError("Use exactly one of --workers-build, --preview, --postinstall or --check.");
   // Workers Builds names the branch it builds. Production resources are only created and migrated for main.
   // Outside Workers Builds (WORKERS_CI is not set) there is no branch to check. Inside it, a build whose
   // branch is unknown is refused as well, so the guard does not depend on one variable being present.
   const branch = (env.WORKERS_CI_BRANCH ?? "").trim();
   const inWorkersBuilds = (env.WORKERS_CI ?? "").trim() !== "";
+  // npm runs --postinstall after "npm install", the build command. It does nothing except in a Workers
+  // Builds build of a branch other than main: there it prepares the preview, so the default deploy
+  // command for such branches (wrangler versions upload) finds the rendered copy without any setting.
+  if (postinstall && (!inWorkersBuilds || !branch || branch === PRODUCTION_BRANCH)) return;
+  const preview = previewFlag || postinstall;
   if (build && ((inWorkersBuilds && !branch) || (branch && branch !== PRODUCTION_BRANCH))) {
     throw new SetupError(
       branch
@@ -279,6 +286,11 @@ export async function setup({
   say("Rendered the Worker into build/.");
   if (!skipDocs) buildDocs({ run, say, root, outDir, env });
   if (preview) {
+    if (postinstall) {
+      // wrangler follows this redirect from the repo root, for "versions upload" as well as "deploy".
+      mkdirSync(join(root, ".wrangler/deploy"), { recursive: true });
+      writeFileSync(join(root, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: "../../build/wrangler.jsonc" })}\n`);
+    }
     say("Preview build: rendered into build/. No database was created and no migration was applied.");
     return;
   }
