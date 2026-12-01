@@ -1,4 +1,5 @@
 // plainword Worker: statiska assets + publika termer + granskningsflöde.
+import { accessConfigured, accessIdentity } from "./access.js";
 const CANONICAL_HOST = "__PUBLIC_HOST__";
 const CANONICAL_ALIAS_HOST = "__ALIAS_HOST__";
 // URL.hostname is always ASCII (punycode), so compare against the alias in the
@@ -20,12 +21,14 @@ export function isD1ApiRoute(method, pathname) {
     return (
       pathname === "/api/terms" ||
       pathname === "/api/admin/queue" ||
-      pathname === "/api/admin/terms"
+      pathname === "/api/admin/terms" ||
+      pathname === "/api/admin/setup"
     );
   }
   if (method === "POST") {
     return (
       pathname === "/api/submit" ||
+      pathname === "/api/admin/setup" ||
       /^\/api\/admin\/review\/[^/]+$/.test(pathname) ||
       /^\/api\/admin\/terms\/[^/]+\/status$/.test(pathname)
     );
@@ -226,8 +229,48 @@ function checkAdminAuth(request, env) {
   const match = (request.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i);
   return !!match && timingSafeEqual(match[1], env.ADMIN_TOKEN);
 }
-function requireAdmin(request, env) {
-  return checkAdminAuth(request, env) ? null : json({ error: "Unauthorized" }, { status: 401 });
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function cleanEmail(value) {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : null;
+}
+
+async function isAdminAccount(env, email) {
+  try {
+    return Boolean(await env.DB.prepare(`SELECT 1 AS found FROM admin_accounts WHERE email = ?`).bind(email).first());
+  } catch {
+    // A database that cannot answer never grants access.
+    return false;
+  }
+}
+
+// A change made through Access is authorised by a cookie the browser sends by itself, so another
+// site could make an admin's browser send it. Such a request must come from this site's own page:
+// JSON (which another site cannot send without a CORS preflight, and the Worker allows none), and
+// not marked as coming from another site. A Bearer token is not sent by itself and needs no check.
+function fromOwnPage(request) {
+  if (request.method === "GET" || request.method === "HEAD") return true;
+  if (!/^application\/json\s*(;|$)/i.test(request.headers.get("content-type") ?? "")) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  const origin = request.headers.get("origin");
+  return !origin || origin === new URL(request.url).origin;
+}
+
+// An admin is the holder of ADMIN_TOKEN, or a person who came through Cloudflare Access (verified
+// by the Worker, not taken from a header) and has an admin account. `identity` may be passed in
+// when the caller has verified it already.
+async function adminCaller(request, env, identity) {
+  if (checkAdminAuth(request, env)) return { via: "token", email: null };
+  identity ??= await accessIdentity(request, env);
+  if (identity && fromOwnPage(request) && (await isAdminAccount(env, identity.email))) {
+    return { via: "access", email: identity.email };
+  }
+  return null;
+}
+async function requireAdmin(request, env) {
+  return (await adminCaller(request, env)) ? null : json({ error: "Unauthorized" }, { status: 401 });
 }
 
 function publicTerm(row) {
@@ -345,7 +388,7 @@ async function handleSubmit(request, env) {
 }
 
 async function handleAdminQueue(request, env) {
-  const denied = requireAdmin(request, env);
+  const denied = await requireAdmin(request, env);
   if (denied) return denied;
   const { results } = await env.DB.prepare(
     `SELECT id, term, foreslagen_juridisk_definition, foreslagen_vardagsbetydelse,
@@ -357,7 +400,7 @@ async function handleAdminQueue(request, env) {
 }
 
 async function handleAdminReview(request, env, id) {
-  const denied = requireAdmin(request, env);
+  const denied = await requireAdmin(request, env);
   if (denied) return denied;
   const submissionId = parsePositiveId(id);
   if (!submissionId) return badRequest("Ogiltigt id.");
@@ -435,7 +478,7 @@ async function handleAdminReview(request, env, id) {
 }
 
 async function handleAdminTerms(request, env) {
-  const denied = requireAdmin(request, env);
+  const denied = await requireAdmin(request, env);
   if (denied) return denied;
   const { results } = await env.DB.prepare(
     `SELECT id, submission_id, term, rattsomrade, allmansprak, sprak_kalla_namn, sprak_kalla_url,
@@ -447,7 +490,7 @@ async function handleAdminTerms(request, env) {
 }
 
 async function handleAdminTermUpdate(request, env, id) {
-  const denied = requireAdmin(request, env);
+  const denied = await requireAdmin(request, env);
   if (denied) return denied;
   const termId = parsePositiveId(id);
   if (!termId) return badRequest("Ogiltigt id.");
@@ -497,7 +540,7 @@ async function handleAdminTermUpdate(request, env, id) {
 }
 
 async function handleAdminTermStatus(request, env, id) {
-  const denied = requireAdmin(request, env);
+  const denied = await requireAdmin(request, env);
   if (denied) return denied;
   const termId = parsePositiveId(id);
   if (!termId) return badRequest("Ogiltigt id.");
@@ -519,6 +562,95 @@ async function handleAdminTermStatus(request, env, id) {
   return json({ ok: true, status: body.status, updatedAt: now });
 }
 
+// The setup wizard. Who may see what: before any admin account exists only the facts needed to
+// start (is Access configured, who am I, is there an admin); the list of admins only to an admin.
+async function handleSetupStatus(request, env) {
+  const identity = await accessIdentity(request, env);
+  const caller = await adminCaller(request, env, identity);
+  let row;
+  try {
+    row = await env.DB.prepare(`SELECT COUNT(*) AS count FROM admin_accounts`).first();
+  } catch {
+    return json({ error: "Adminkonton kan inte läsas. Har databasmigreringarna körts?" }, { status: 503 });
+  }
+  const body = {
+    accessConfigured: accessConfigured(env),
+    signedIn: Boolean(identity),
+    email: identity?.email ?? null,
+    hasAdmin: Number(row?.count ?? 0) > 0,
+    isAdmin: Boolean(caller),
+  };
+  if (caller) {
+    const { results } = await env.DB.prepare(`SELECT email, created_at FROM admin_accounts ORDER BY email`).all();
+    body.admins = results;
+  }
+  return json(body, { headers: { "cache-control": "no-store" } });
+}
+
+async function handleSetupChange(request, env) {
+  // Before anything is read: a change that is not made with the token must come from this site's own page.
+  if (!checkAdminAuth(request, env) && !fromOwnPage(request))
+    return json({ error: "Förfrågan måste komma från den här sidan." }, { status: 403 });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return badRequest("Ogiltig JSON.");
+  }
+  const action = body?.action;
+  if (action !== "claim" && action !== "add" && action !== "remove")
+    return badRequest('Fältet "action" måste vara "claim", "add" eller "remove".');
+  const now = new Date().toISOString();
+
+  if (action === "claim") {
+    if (!accessConfigured(env)) return json({ error: "Cloudflare Access är inte konfigurerat." }, { status: 409 });
+    const identity = await accessIdentity(request, env);
+    if (!identity) return json({ error: "Logga in via Cloudflare Access först." }, { status: 403 });
+    // One statement, so two people cannot both become the first admin.
+    const result = await env.DB.prepare(
+      `INSERT INTO admin_accounts (email, created_at, created_by)
+       SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM admin_accounts)`,
+    )
+      .bind(identity.email, now, identity.email)
+      .run();
+    if (!result.meta.changes) return json({ error: "Det finns redan ett adminkonto." }, { status: 409 });
+    return json({ ok: true, email: identity.email }, { status: 201 });
+  }
+
+  const caller = await adminCaller(request, env);
+  if (!caller) return json({ error: "Unauthorized" }, { status: 401 });
+  const email = cleanEmail(body.email);
+  if (!email) return badRequest("Ange en giltig e-postadress.");
+  // A caller who came through Access is checked again inside the statement that changes the table, so
+  // an account removed after the check above cannot still add or remove one. A token holder has no row.
+  const stillAdmin = caller.email ? "EXISTS (SELECT 1 FROM admin_accounts WHERE email = ?)" : "1";
+  const callerArgs = caller.email ? [caller.email] : [];
+  if (action === "add") {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) SELECT ?, ?, ? WHERE ${stillAdmin}`,
+    )
+      .bind(email, now, caller.email ?? "token", ...callerArgs)
+      .run();
+    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
+    return json({ ok: true, email });
+  }
+  if (email === caller.email) return json({ error: "Du kan inte ta bort ditt eget adminkonto." }, { status: 409 });
+  // The last admin cannot be removed: with none left, anyone who gets through Access could claim the first.
+  const result = await env.DB.prepare(
+    `DELETE FROM admin_accounts WHERE email = ? AND (SELECT COUNT(*) FROM admin_accounts) > 1 AND ${stillAdmin}`,
+  )
+    .bind(email, ...callerArgs)
+    .run();
+  if (!result.meta.changes) {
+    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
+    const exists = await env.DB.prepare(`SELECT 1 AS found FROM admin_accounts WHERE email = ?`).bind(email).first();
+    return exists
+      ? json({ error: "Det sista adminkontot kan inte tas bort." }, { status: 409 })
+      : json({ error: "Adminkontot hittades inte." }, { status: 404 });
+  }
+  return json({ ok: true, email });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -537,6 +669,10 @@ export default {
     }
     if (request.method === "GET" && pathname === "/api/terms") return handleTerms(env);
     if (request.method === "POST" && pathname === "/api/submit") return handleSubmit(request, env);
+    if (pathname === "/api/admin/setup") {
+      if (request.method === "GET") return handleSetupStatus(request, env);
+      if (request.method === "POST") return handleSetupChange(request, env);
+    }
     if (request.method === "GET" && pathname === "/api/admin/queue")
       return handleAdminQueue(request, env);
     if (request.method === "GET" && pathname === "/api/admin/terms")
