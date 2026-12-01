@@ -181,6 +181,26 @@ function checkPin(database, pinned, dbName) {
   }
 }
 
+// A preview must never migrate or use the production database, however the name came about (for
+// example a production database that was once named "<name>-preview"). It is refused when it is the
+// pinned production ID, the database of the production name, or a database the production Worker is
+// bound to. Nothing has been changed when this runs.
+async function refuseProductionDatabase(api, account, preview, config, dbName) {
+  const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+  const production = await findDatabase(api, account, config.dbName);
+  let bound = [];
+  try {
+    const settings = await api("GET", `/accounts/${account}/workers/scripts/${WORKER}/settings`);
+    bound = Array.isArray(settings?.bindings) ? settings.bindings.filter((b) => b?.type === "d1").map((b) => b.id) : [];
+  } catch (error) {
+    // A Worker that was never deployed has no settings, and so no database to protect.
+    if (!/HTTP 404/.test(String(error?.message))) throw error;
+  }
+  if (same(preview.uuid, config.pinned) || same(preview.uuid, production?.uuid) || bound.some((id) => same(id, preview.uuid))) {
+    throw new SetupError(`The preview database "${dbName}" is the production database. Use another D1_DATABASE_NAME; nothing was changed.`);
+  }
+}
+
 async function createDatabase(api, account, dbName) {
   try {
     return requireId(await api("POST", `/accounts/${account}/d1/database`, { name: dbName }));
@@ -264,6 +284,7 @@ export async function setup({
 
   const found = await findDatabase(api, account, dbName);
   checkPin(found, pinned, dbName);
+  if (preview && found) await refuseProductionDatabase(api, account, found, config, dbName);
   if (check) {
     say(`Would ${found ? "reuse" : "create"} D1 database "${dbName}".`);
     say("Nothing was changed.");

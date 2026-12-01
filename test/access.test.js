@@ -163,3 +163,18 @@ test("keys that cannot be renewed after an hour are kept, so a short outage does
   down = true;
   assert.ok(await identity(token, accessEnv, fetchImpl, later), "the old keys still verify");
 });
+
+test("keys that cannot be renewed stop working six hours after they expire", async () => {
+  const key = await makeKey();
+  let down = false;
+  const fetchImpl = async () => {
+    if (down) throw new Error("offline");
+    return new Response(JSON.stringify({ keys: [key.jwk] }));
+  };
+  assert.ok(await identity(await sign(key, {}, { now: NOW }), accessEnv, fetchImpl, NOW));
+  down = true;
+  const within = NOW + 3_600_000 + 5 * 3_600_000;
+  assert.ok(await identity(await sign(key, {}, { now: within }), accessEnv, fetchImpl, within), "still trusted just inside the limit");
+  const beyond = NOW + 3_600_000 + 7 * 3_600_000;
+  assert.equal(await identity(await sign(key, {}, { now: beyond }), accessEnv, fetchImpl, beyond), null, "dropped after it");
+});

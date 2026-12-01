@@ -14,7 +14,7 @@ const TOKEN = "tok_abcdefghijklmnopqrstuvwxyz0123456789";
 const ACCOUNT = "a".repeat(32);
 const UUID = "11111111-2222-3333-4444-555555555555";
 
-function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "" } = {}) {
+function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "", workerBindings, settingsStatus = 200 } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
   t.after(() => rmSync(outDir, { recursive: true, force: true }));
   const requests = [];
@@ -41,6 +41,9 @@ function harness(t, { databases = [], env = {}, failCreate, failList, listStatus
       const created = { uuid: UUID, name: JSON.parse(init.body).name };
       store.push(created);
       return reply(200, created);
+    }
+    if (path === `/accounts/${ACCOUNT}/workers/scripts/plainword/settings` && workerBindings) {
+      return settingsStatus >= 400 ? reply(settingsStatus, null, [{ code: 1, message: "settings failed" }]) : reply(200, { bindings: workerBindings });
     }
     return reply(404, null, [{ code: 7003, message: "no route" }]);
   };
@@ -351,6 +354,41 @@ test("a preview copy has no route even when PUBLIC_HOST and ALIAS_HOST are set",
     assert.doesNotMatch(config, /"pattern"/, flag);
     assert.doesNotMatch(config, /"pattern"|custom_domain": true/, flag);
   }
+});
+
+test("a preview refuses a database that is the production database, and changes nothing", async (t) => {
+  const PREVIEW = "plainword-preview";
+  const cases = {
+    "the pinned production ID": { databases: [{ name: PREVIEW, uuid: UUID }], env: { D1_DATABASE_ID: UUID } },
+    "a database the production Worker is bound to": {
+      databases: [{ name: PREVIEW, uuid: UUID }],
+      workerBindings: [{ type: "d1", name: "DB", id: UUID.toUpperCase() }],
+    },
+  };
+  for (const [label, options] of Object.entries(cases)) {
+    for (const flag of ["--preview"]) {
+      const h = harness(t, options);
+      await assert.rejects(h.go(flag), /is the production database/, `${label} ${flag}`);
+      assert.deepEqual(writes(h), [], label);
+      assert.equal(h.calls.length, 0, `${label}: no migrations`);
+    }
+  }
+});
+
+test("a preview database that is not a production database is used, also when the production Worker has bindings", async (t) => {
+  const h = harness(t, {
+    databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }],
+    workerBindings: [{ type: "d1", name: "DB", id: UUID }, { type: "kv_namespace", name: "KV", id: PREVIEW_UUID }],
+    env: { D1_DATABASE_ID: UUID },
+  });
+  await h.go("--preview");
+  assert.equal(h.calls.filter((c) => c.args.includes("migrations")).length, 1);
+});
+
+test("a failing settings lookup stops a preview instead of skipping the production check", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword-preview", uuid: PREVIEW_UUID }], workerBindings: [], settingsStatus: 500 });
+  await assert.rejects(h.go("--preview"), /settings/);
+  assert.equal(h.calls.length, 0);
 });
 
 test("--preview creates the preview database when it is missing, even if production was never deployed", async (t) => {
