@@ -295,3 +295,43 @@ test("@ references in a symlinked values file are read next to the link, not nex
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// os.tmpdir() follows TMPDIR, so a link can stand in for the temp directory that macOS has (/var -> /private/var).
+function withLinkedTempDir(run) {
+  const dir = tempDir();
+  try {
+    const real = join(dir, "real");
+    mkdirSync(real, { mode: 0o700 });
+    const link = join(dir, "link");
+    symlinkSync(real, link);
+    return run({ link, real });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const renderWithTmpdir = (tmp, valuesFile, out) =>
+  spawnSync("node", ["tools/render.mjs", valuesFile, out], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, TMPDIR: tmp },
+  });
+
+test("a values file in a temp directory that is a symbolic link is accepted", () => {
+  withLinkedTempDir(({ link }) => {
+    writeFileSync(join(link, "values.env"), readFileSync(join(root, "cloudflare.example.env")));
+    const result = renderWithTmpdir(link, join(link, "values.env"), join(link, "site"));
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(join(link, "site", "package.json")), true);
+  });
+});
+
+test("a values file in the temp directory that is a link to a file outside every allowed directory is refused", () => {
+  withLinkedTempDir(({ link }) => {
+    symlinkSync("/etc/passwd", join(link, "values.env"));
+    const out = join(link, "site");
+    const result = renderWithTmpdir(link, join(link, "values.env"), out);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /values file must (resolve|be an existing)/);
+    assert.equal(existsSync(out), false);
+  });
+});

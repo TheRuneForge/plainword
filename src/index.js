@@ -79,6 +79,21 @@ export function isDocsPath(pathname) {
   return pathname === "/docs" || pathname.startsWith("/docs/");
 }
 
+// A documentation page carries a fresh CSP nonce, in its header and in its inline scripts. A browser that
+// revalidates a cached copy would get a 304 with a new nonce in the header and keep the old body, so
+// the inline scripts would be blocked. HTML requests under /docs are therefore never conditional.
+function withoutValidators(request) {
+  if (!request.headers.has("if-none-match") && !request.headers.has("if-modified-since")) return request;
+  const headers = new Headers(request.headers);
+  headers.delete("if-none-match");
+  headers.delete("if-modified-since");
+  return new Request(request, { headers });
+}
+
+function acceptsHtml(request) {
+  return (request.headers.get("accept") || "").toLowerCase().includes("text/html");
+}
+
 function decorateHtml(response, { seo = null, scriptNonce = null } = {}) {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("text/html")) return response;
@@ -115,6 +130,7 @@ function decorateHtml(response, { seo = null, scriptNonce = null } = {}) {
 export default {
   async fetch(request, env, ctx) {
     const externalUrl = new URL(request.url);
+    const docs = isDocsPath(externalUrl.pathname);
     const route = adminRoute(externalUrl.pathname);
     const seo = seoForPath(externalUrl.pathname);
     let response;
@@ -124,21 +140,26 @@ export default {
       target.pathname = route.pathname;
       response = Response.redirect(target.toString(), 308);
     } else {
-      const upstreamRequest =
+      let upstreamRequest =
         route.type === "rewrite" ? requestWithPath(request, route.pathname) : request;
+      if (docs && acceptsHtml(request)) upstreamRequest = withoutValidators(upstreamRequest);
       response = await app.fetch(upstreamRequest, env, ctx);
     }
 
     const nonce = newNonce();
-    response = decorateHtml(response, {
-      seo,
-      scriptNonce: isDocsPath(externalUrl.pathname) ? nonce : null,
-    });
+    const scriptNonce = docs && (response.headers.get("content-type") || "").includes("text/html") ? nonce : null;
+    response = decorateHtml(response, { seo, scriptNonce });
 
-    return applyResponsePolicy(response, {
+    const result = applyResponsePolicy(response, {
       noStore: isAdminPath(externalUrl.pathname),
       robots: seo?.robots ?? null,
       nonce,
     });
+    // Without validators a browser cannot revalidate a page whose nonce is bound to its body.
+    if (scriptNonce) {
+      result.headers.delete("etag");
+      result.headers.delete("last-modified");
+    }
+    return result;
   },
 };
