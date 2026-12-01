@@ -343,6 +343,16 @@ test("the previews block names the preview database in a preview build, and no r
   assert.equal(productionConfig.previews.d1_databases[0].database_id, "00000000-0000-0000-0000-000000000000");
 });
 
+test("a preview copy has no route even when PUBLIC_HOST and ALIAS_HOST are set", async (t) => {
+  for (const flag of ["--preview", "--postinstall"]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go(flag, { PUBLIC_HOST: "terms.example.com", ALIAS_HOST: "www.example.com", WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature" });
+    const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+    assert.doesNotMatch(config, /"pattern"/, flag);
+    assert.doesNotMatch(config, /"pattern"|custom_domain": true/, flag);
+  }
+});
+
 test("--preview creates the preview database when it is missing, even if production was never deployed", async (t) => {
   const h = harness(t);
   await h.go("--preview");

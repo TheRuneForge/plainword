@@ -8,7 +8,7 @@
 //   node tools/setup.mjs --postinstall      run by npm after the build command; prepares branch builds
 //
 // The first line is the Deploy command, for the production branch. The second is the command for
-// builds of other branches (preview builds): it renders the same copy against a database of its own,
+// builds of other branches (preview builds): it renders the same copy, without routes, against a database of its own,
 // "<D1_DATABASE_NAME>-preview" (created if missing, migrated), and never touches the production
 // database. --workers-build refuses to run
 // when Workers Builds says the branch is not main (or does not say), so a preview build run with the
@@ -277,6 +277,9 @@ export async function setup({
   const renderEnv = new Map([["PATH", env.PATH ?? ""]]);
   for (const name of declaredNames(root)) renderEnv.set(name, env[name] ?? "");
   for (const [name, value] of checked) renderEnv.set(name, value);
+  // A preview copy never gets a custom-domain route: a stray `wrangler deploy` of it must not take
+  // over the production host. render.mjs drops a route whose host is empty.
+  if (preview) { renderEnv.set("PUBLIC_HOST", ""); renderEnv.set("ALIAS_HOST", ""); }
   renderEnv.set("D1_DATABASE_NAME", dbName);
   renderEnv.set("D1_DATABASE_ID", database.uuid);
   // wrangler preview reads its database from the previews block. Only a preview build puts a real
