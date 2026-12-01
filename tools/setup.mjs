@@ -24,6 +24,8 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 const WORKER = "plainword"; // the "name" in wrangler.jsonc
 const API = "https://api.cloudflare.com/client/v4";
 const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
+// An alias host may be written with å, ä or ö; the Worker compares it in its punycode form.
+const ALIAS = /^(?=.{1,253}$)([a-z0-9åäö]([a-z0-9åäö-]*[a-z0-9åäö])?\.)+[a-z]{2,}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACCOUNT = /^[0-9a-f]{32}$/;
 
@@ -49,8 +51,9 @@ const lastLines = (text, count = 12) => text.trim().split("\n").slice(-count).jo
 // control character. The checked values, trimmed, are what the renderer gets.
 const SAFE = {
   PUBLIC_HOST: HOST,
-  ALIAS_HOST: HOST,
-  TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.*-]+(, ?[A-Za-z0-9.*-]+)*$/,
+  ALIAS_HOST: ALIAS,
+  // Exact host names: the Worker compares them with the host name Turnstile reports, so no wildcards.
+  TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.-]+(, ?[A-Za-z0-9.-]+)*$/,
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
   THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,

@@ -44,11 +44,23 @@ if (!valuesFile || !outArg) {
   process.exit(2);
 }
 const source = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+// Where a values file may live: the repository, the working directory and the temp directory, each
+// as written and with its links resolved (the temp directory is a link on some systems).
+const valuesRoots = [source, process.cwd(), tmpdir()].flatMap((dir) => {
+  const written = resolve(dir);
+  try {
+    return [written, realpathSync(written)];
+  } catch {
+    return [written];
+  }
+});
 const resolveValuesFile = (candidate) => {
   const absolute = resolve(candidate);
-  const roots = [source, process.cwd(), tmpdir()]
-    .map((root) => resolve(root));
-  if (!roots.some((root) => absolute === root || absolute.startsWith(root.endsWith(sep) ? root : root + sep))) {
+  let lexicallyInside = false;
+  for (const root of valuesRoots) {
+    if (absolute === root || absolute.startsWith(root.endsWith(sep) ? root : root + sep)) lexicallyInside = true;
+  }
+  if (!lexicallyInside) {
     throw new Error("values file must be inside the repository, working directory, or system temp directory");
   }
   let path;
@@ -57,10 +69,11 @@ const resolveValuesFile = (candidate) => {
   } catch {
     throw new Error("values file must be an existing file inside the repository, working directory, or system temp directory");
   }
-  if (!roots.some((root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep))) {
-    throw new Error("values file must resolve inside the repository, working directory, or system temp directory");
+  // The file is only returned from inside the check, so nothing outside the roots is ever read.
+  for (const root of valuesRoots) {
+    if (path === root || path.startsWith(root.endsWith(sep) ? root : root + sep)) return path;
   }
-  return path;
+  throw new Error("values file must resolve inside the repository, working directory, or system temp directory");
 };
 
 

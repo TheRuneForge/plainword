@@ -129,6 +129,8 @@ test("malformed input is rejected before any request is made", async (t) => {
     [{ PUBLIC_HOST: "bad host/x" }, /PUBLIC_HOST has an unexpected shape/],
     [{ ALIAS_HOST: "-x" }, /ALIAS_HOST/],
     [{ TURNSTILE_HOSTNAMES: 'a.example.com","x":"' }, /TURNSTILE_HOSTNAMES/],
+    // The Worker matches the reported host name exactly, so a wildcard would reject every submission.
+    [{ TURNSTILE_HOSTNAMES: "*.example.com" }, /TURNSTILE_HOSTNAMES/],
   ];
   for (const [extra, message] of cases) {
     const h = harness(t);
@@ -281,6 +283,14 @@ test("line breaks and quotes in settings are rejected before anything is created
       assert.deepEqual(h.calls, []);
     }
   }
+});
+
+test("an alias host written with å, ä or ö is accepted, as the Worker and the production check expect", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-5qa.example.com" });
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"pattern": "tjänst\.example\.com"/);
+  await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj\u00e4nst.example.com/x" }), /ALIAS_HOST/);
+  await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj$nst.example.com" }), /ALIAS_HOST/);
 });
 
 test("only the checked, trimmed values are rendered; other settings are passed on untouched", async (t) => {
