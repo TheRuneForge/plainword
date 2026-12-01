@@ -330,6 +330,19 @@ test("--preview uses a database of its own, never the production one, and migrat
   assert.match(h.lines.join("\n"), /Preview build: .* its own database/);
 });
 
+test("the previews block names the preview database in a preview build, and no real database in a production build", async (t) => {
+  const preview = harness(t, { databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }] });
+  await preview.go("--preview");
+  const previewConfig = JSON.parse(readFileSync(join(preview.outDir, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[\]}])/g, "$1"));
+  assert.equal(previewConfig.previews.d1_databases[0].database_id, PREVIEW_UUID);
+  assert.equal(previewConfig.previews.vars.TURNSTILE_HOSTNAMES, "terms.example.com");
+  const production = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await production.go("--workers-build", { D1_PREVIEW_DATABASE_ID: UUID });
+  const productionConfig = JSON.parse(readFileSync(join(production.outDir, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[\]}])/g, "$1"));
+  assert.equal(productionConfig.d1_databases[0].database_id, UUID);
+  assert.equal(productionConfig.previews.d1_databases[0].database_id, "00000000-0000-0000-0000-000000000000");
+});
+
 test("--preview creates the preview database when it is missing, even if production was never deployed", async (t) => {
   const h = harness(t);
   await h.go("--preview");

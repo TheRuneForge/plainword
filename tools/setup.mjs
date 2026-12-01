@@ -279,6 +279,9 @@ export async function setup({
   for (const [name, value] of checked) renderEnv.set(name, value);
   renderEnv.set("D1_DATABASE_NAME", dbName);
   renderEnv.set("D1_DATABASE_ID", database.uuid);
+  // wrangler preview reads its database from the previews block. Only a preview build puts a real
+  // database there; any other build leaves an all-zero ID, so the block never names production.
+  renderEnv.set("D1_PREVIEW_DATABASE_ID", preview ? database.uuid : "00000000-0000-0000-0000-000000000000");
   const rendered = run("node", [join(root, "tools/render.mjs"), "-", outDir], { cwd: root, env: Object.fromEntries(renderEnv) });
   if (rendered.status !== 0) throw new SetupError(`render failed:\n${rendered.stderr.trim()}`);
   pinAccount(outDir, account);
