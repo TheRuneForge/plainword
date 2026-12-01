@@ -6,9 +6,11 @@
 // and that it has not expired. A request that did not pass through Access has no valid token.
 const TEAM_DOMAIN = /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/;
 const KEYS_TTL_MS = 60 * 60 * 1000;
-const KEYS_REFETCH_MS = 60 * 1000;
+const KEYS_REFETCH_MS = 60 * 1000; // between two fetches because of an unknown key id
+const KEYS_RETRY_MS = 30 * 1000; // after a fetch that failed
 const LEEWAY_S = 60;
-const keyCache = new Map(); // team domain -> { fetchedAt, keys: Map(kid -> CryptoKey) }
+// team domain -> { keys: Map(kid -> CryptoKey), expiresAt, nextFetchAt, pending: Promise }
+const keyCache = new Map();
 
 const teamDomain = (env) => String(env?.ACCESS_TEAM_DOMAIN ?? "").trim().toLowerCase();
 const audience = (env) => String(env?.ACCESS_AUD ?? "").trim();
@@ -45,17 +47,28 @@ async function fetchKeys(team, fetchImpl) {
   return imported;
 }
 
-// The key for a kid. The keys are cached for an hour; an unknown kid causes one new fetch per
-// minute at most, so a token with a made-up kid cannot make the Worker fetch on every request.
+// The key for a kid. The keys are cached for an hour. An unknown kid causes a new fetch once a
+// minute at most, and a fetch that failed is tried again after 30 seconds, so a token with a made-up
+// kid cannot make the Worker fetch on every request, whether the fetch works or not. Requests that
+// arrive while a fetch is under way wait for that one. Keys that could not be renewed are kept.
 async function keyFor(team, kid, now, fetchImpl) {
   let entry = keyCache.get(team);
-  const stale = !entry || now - entry.fetchedAt > KEYS_TTL_MS;
-  const unknownAndDue = entry && !entry.keys.has(kid) && now - entry.fetchedAt > KEYS_REFETCH_MS;
-  if (stale || unknownAndDue) {
-    entry = { fetchedAt: now, keys: await fetchKeys(team, fetchImpl) };
-    keyCache.set(team, entry);
+  const wanted = !entry || now > entry.expiresAt || !entry.keys.has(kid);
+  if (wanted && (!entry || now >= entry.nextFetchAt)) {
+    const next = { keys: entry?.keys ?? new Map(), expiresAt: entry?.expiresAt ?? 0, nextFetchAt: now + KEYS_RETRY_MS, pending: null };
+    next.pending = fetchKeys(team, fetchImpl).then(
+      (keys) => {
+        next.keys = keys;
+        next.expiresAt = now + KEYS_TTL_MS;
+        next.nextFetchAt = now + KEYS_REFETCH_MS;
+      },
+      () => {},
+    );
+    keyCache.set(team, next);
+    entry = next;
   }
-  return entry.keys.get(kid) ?? null;
+  await entry?.pending;
+  return entry?.keys.get(kid) ?? null;
 }
 
 export function resetAccessKeyCache() {

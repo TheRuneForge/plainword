@@ -96,3 +96,70 @@ test("a token with an unknown key id fetches the keys again at most once a minut
   await identity(unknown, accessEnv, fetchImpl, NOW + 61_000);
   assert.equal(fetchImpl.calls.length, 2, "one more after the minute");
 });
+
+test("a failed fetch is not repeated on every request, is retried after 30 seconds, and the cache recovers", async () => {
+  const key = await makeKey();
+  const token = await sign(key, {}, { now: NOW });
+  const calls = [];
+  let down = true;
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (down) throw new Error("offline");
+    return new Response(JSON.stringify({ keys: [key.jwk] }));
+  };
+  assert.equal(await identity(token, accessEnv, fetchImpl, NOW), null);
+  for (let i = 1; i <= 5; i++) assert.equal(await identity(token, accessEnv, fetchImpl, NOW + i * 1000), null);
+  assert.equal(calls.length, 1, "six requests within 30 seconds, one fetch");
+  down = false;
+  assert.deepEqual(await identity(token, accessEnv, fetchImpl, NOW + 31_000), { email: "admin@example.com" });
+  assert.equal(calls.length, 2);
+});
+
+test("requests that arrive while the keys are being fetched share one fetch", async () => {
+  const key = await makeKey();
+  const token = await sign(key, {}, { now: NOW });
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    await new Promise((done) => setTimeout(done, 20));
+    return new Response(JSON.stringify({ keys: [key.jwk] }));
+  };
+  const results = await Promise.all(Array.from({ length: 8 }, () => identity(token, accessEnv, fetchImpl)));
+  assert.equal(calls, 1);
+  assert.ok(results.every((r) => r?.email === "admin@example.com"));
+});
+
+test("the keys are fetched again after an hour, and a rotated key is found after a minute", async () => {
+  const first = await makeKey("old");
+  const second = await makeKey("new");
+  let served = [first];
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return new Response(JSON.stringify({ keys: served.map((k) => k.jwk) }));
+  };
+  const oldToken = await sign(first, {}, { now: NOW });
+  const newToken = await sign(second, {}, { now: NOW });
+  assert.ok(await identity(oldToken, accessEnv, fetchImpl, NOW));
+  served = [second];
+  assert.equal(await identity(newToken, accessEnv, fetchImpl, NOW + 10_000), null, "inside the minute the new key is not looked for");
+  assert.ok(await identity(newToken, accessEnv, fetchImpl, NOW + 61_000), "after the minute it is");
+  assert.equal(await identity(oldToken, accessEnv, fetchImpl, NOW + 62_000), null, "the old key left with the rotation");
+  const calls1 = calls.length;
+  await identity(newToken, accessEnv, fetchImpl, NOW + 61_000 + 3_601_000);
+  assert.equal(calls.length, calls1 + 1, "one more fetch once the hour has passed");
+});
+
+test("keys that cannot be renewed after an hour are kept, so a short outage does not lock admins out", async () => {
+  const key = await makeKey();
+  let down = false;
+  const fetchImpl = async () => {
+    if (down) throw new Error("offline");
+    return new Response(JSON.stringify({ keys: [key.jwk] }));
+  };
+  const later = NOW + 3_700_000;
+  const token = await sign(key, {}, { now: later });
+  assert.ok(await identity(await sign(key, {}, { now: NOW }), accessEnv, fetchImpl, NOW));
+  down = true;
+  assert.ok(await identity(token, accessEnv, fetchImpl, later), "the old keys still verify");
+});

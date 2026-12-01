@@ -75,7 +75,8 @@ function checkSettings(get, build) {
   if (build && !get("PUBLIC_HOST")) throw new SetupError("PUBLIC_HOST is missing. Add it as a build variable under Settings → Builds.");
   const checked = new Map();
   for (const [name, pattern] of Object.entries(SAFE)) {
-    const value = get(name);
+    // Host names are not case sensitive, and the Worker compares the team domain in lower case.
+    const value = name === "ACCESS_TEAM_DOMAIN" ? get(name).toLowerCase() : get(name);
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
     checked.set(name, value);
   }

@@ -245,12 +245,28 @@ async function isAdminAccount(env, email) {
   }
 }
 
+// A change made through Access is authorised by a cookie the browser sends by itself, so another
+// site could make an admin's browser send it. Such a request must come from this site's own page:
+// JSON (which another site cannot send without a CORS preflight, and the Worker allows none), and
+// not marked as coming from another site. A Bearer token is not sent by itself and needs no check.
+function fromOwnPage(request) {
+  if (request.method === "GET" || request.method === "HEAD") return true;
+  if (!/^application\/json\s*(;|$)/i.test(request.headers.get("content-type") ?? "")) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return false;
+  const origin = request.headers.get("origin");
+  return !origin || origin === new URL(request.url).origin;
+}
+
 // An admin is the holder of ADMIN_TOKEN, or a person who came through Cloudflare Access (verified
-// by the Worker, not taken from a header) and has an admin account.
-async function adminCaller(request, env) {
+// by the Worker, not taken from a header) and has an admin account. `identity` may be passed in
+// when the caller has verified it already.
+async function adminCaller(request, env, identity) {
   if (checkAdminAuth(request, env)) return { via: "token", email: null };
-  const identity = await accessIdentity(request, env);
-  if (identity && (await isAdminAccount(env, identity.email))) return { via: "access", email: identity.email };
+  identity ??= await accessIdentity(request, env);
+  if (identity && fromOwnPage(request) && (await isAdminAccount(env, identity.email))) {
+    return { via: "access", email: identity.email };
+  }
   return null;
 }
 async function requireAdmin(request, env) {
@@ -550,8 +566,13 @@ async function handleAdminTermStatus(request, env, id) {
 // start (is Access configured, who am I, is there an admin); the list of admins only to an admin.
 async function handleSetupStatus(request, env) {
   const identity = await accessIdentity(request, env);
-  const caller = await adminCaller(request, env);
-  const row = await env.DB.prepare(`SELECT COUNT(*) AS count FROM admin_accounts`).first();
+  const caller = await adminCaller(request, env, identity);
+  let row;
+  try {
+    row = await env.DB.prepare(`SELECT COUNT(*) AS count FROM admin_accounts`).first();
+  } catch {
+    return json({ error: "Adminkonton kan inte läsas. Har databasmigreringarna körts?" }, { status: 503 });
+  }
   const body = {
     accessConfigured: accessConfigured(env),
     signedIn: Boolean(identity),
@@ -567,6 +588,9 @@ async function handleSetupStatus(request, env) {
 }
 
 async function handleSetupChange(request, env) {
+  // Before anything is read: a change that is not made with the token must come from this site's own page.
+  if (!checkAdminAuth(request, env) && !fromOwnPage(request))
+    return json({ error: "Förfrågan måste komma från den här sidan." }, { status: 403 });
   let body;
   try {
     body = await request.json();
@@ -603,6 +627,7 @@ async function handleSetupChange(request, env) {
       .run();
     return json({ ok: true, email });
   }
+  if (email === caller.email) return json({ error: "Du kan inte ta bort ditt eget adminkonto." }, { status: 409 });
   // The last admin cannot be removed: with none left, anyone who gets through Access could claim the first.
   const result = await env.DB.prepare(
     `DELETE FROM admin_accounts WHERE email = ? AND (SELECT COUNT(*) FROM admin_accounts) > 1`,

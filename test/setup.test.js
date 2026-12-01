@@ -403,3 +403,9 @@ test("the Access team domain and audience reach the rendered config, and an unse
   await none.go("--workers-build");
   assert.match(readFileSync(join(none.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_AUD": ""/);
 });
+
+test("the Access team domain is lower-cased before it is checked and rendered", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "MyTeam.CloudflareAccess.com", ACCESS_AUD: "0123456789abcdef".repeat(4) });
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+});

@@ -117,7 +117,7 @@ test("bad input to the wizard is refused", async () => {
   for (const body of [{ action: "nope" }, {}, { action: "add" }, { action: "add", email: "not-an-address" }, { action: "add", email: 5 }, { action: "add", email: `${"a".repeat(250)}@example.com` }]) {
     assert.equal((await post(e, SETUP, body, admin)).status, 400, JSON.stringify(body));
   }
-  const notJson = await worker.fetch(new Request(`${URL_BASE}${SETUP}`, { method: "POST", headers: admin, body: "{" }), e);
+  const notJson = await worker.fetch(new Request(`${URL_BASE}${SETUP}`, { method: "POST", headers: { ...admin, "content-type": "application/json" }, body: "{" }), e);
   assert.equal(notJson.status, 400);
 });
 
@@ -126,4 +126,80 @@ test("a database that cannot answer never grants admin access", async () => {
   await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
   e.DB.raw.exec("DROP TABLE admin_accounts");
   assert.equal((await get(e, "/api/admin/queue", await as("admin@example.com"))).status, 401);
+});
+
+const rawPost = (e, path, body, headers) => worker.fetch(new Request(`${URL_BASE}${path}`, { method: "POST", headers, body }), e);
+
+test("a change through Access must come from the site's own page, not from another site", async () => {
+  const e = env();
+  const access = await as("admin@example.com");
+  // A form on another site can only send these simple requests, and the browser attaches the cookie.
+  const text = await rawPost(e, SETUP, JSON.stringify({ action: "claim" }), { ...access, "content-type": "text/plain" });
+  assert.equal(text.status, 403, "text/plain");
+  const form = await rawPost(e, SETUP, "action=claim", { ...access, "content-type": "application/x-www-form-urlencoded" });
+  assert.equal(form.status, 403, "form");
+  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, "sec-fetch-site": "cross-site" })).status, 403, "cross-site fetch");
+  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, origin: "https://attacker.example" })).status, 403, "foreign origin");
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM admin_accounts").get().n, 0);
+  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, origin: URL_BASE, "sec-fetch-site": "same-origin" })).status, 201, "the page itself");
+  // The same for what an admin can change afterwards.
+  for (const headers of [{ "content-type": "text/plain" }, { "sec-fetch-site": "cross-site" }, { origin: "https://attacker.example" }]) {
+    const attempt = await rawPost(e, SETUP, JSON.stringify({ action: "add", email: "attacker@example.com" }), { ...access, "content-type": "application/json", ...headers });
+    assert.equal(attempt.status, 403, JSON.stringify(headers));
+  }
+  const review = await rawPost(e, "/api/admin/review/1", JSON.stringify({ action: "reject" }), { ...access, "content-type": "text/plain" });
+  assert.equal(review.status, 401, "the review API too");
+  assert.deepEqual(e.DB.raw.prepare("SELECT email FROM admin_accounts").all().map((r) => r.email), ["admin@example.com"]);
+});
+
+test("a Bearer token is not an ambient credential and needs no origin check", async () => {
+  const e = env({ ADMIN_TOKEN: "t".repeat(40) });
+  const bearer = { authorization: `Bearer ${"t".repeat(40)}` };
+  const added = await rawPost(e, SETUP, JSON.stringify({ action: "add", email: "a@example.com" }), { ...bearer, "content-type": "text/plain" });
+  assert.equal(added.status, 200);
+});
+
+test("an admin cannot remove their own account, but can remove another", async () => {
+  const e = env();
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  const admin = await as("admin@example.com");
+  await post(e, SETUP, { action: "add", email: "second@example.com" }, admin);
+  const own = await post(e, SETUP, { action: "remove", email: "admin@example.com" }, admin);
+  assert.equal(own.status, 409);
+  assert.match((await own.json()).error, /eget/);
+  assert.equal((await post(e, SETUP, { action: "remove", email: "second@example.com" }, admin)).status, 200);
+});
+
+test("the holder of ADMIN_TOKEN can add and remove accounts, also before any exists", async () => {
+  const e = env({ ADMIN_TOKEN: "t".repeat(40) });
+  const bearer = { authorization: `Bearer ${"t".repeat(40)}` };
+  const status = await (await get(e, SETUP, bearer)).json();
+  assert.equal(status.isAdmin, true);
+  assert.equal(status.hasAdmin, false);
+  assert.deepEqual(status.admins, []);
+  assert.equal((await post(e, SETUP, { action: "add", email: "one@example.com" }, bearer)).status, 200);
+  assert.equal((await post(e, SETUP, { action: "add", email: "two@example.com" }, bearer)).status, 200);
+  assert.equal(e.DB.raw.prepare("SELECT created_by FROM admin_accounts WHERE email = 'one@example.com'").get().created_by, "token");
+  assert.equal((await post(e, SETUP, { action: "remove", email: "one@example.com" }, bearer)).status, 200);
+  assert.equal((await post(e, SETUP, { action: "remove", email: "two@example.com" }, bearer)).status, 409, "the last one stays");
+});
+
+test("a signed-in person without an admin account is told so by the status, and nothing more", async () => {
+  const e = env();
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  assert.deepEqual(await (await get(e, SETUP, await as("other@example.com"))).json(), {
+    accessConfigured: true,
+    signedIn: true,
+    email: "other@example.com",
+    hasAdmin: true,
+    isAdmin: false,
+  });
+});
+
+test("the wizard status says so when the admin table is missing, instead of failing without a message", async () => {
+  const e = env();
+  e.DB.raw.exec("DROP TABLE admin_accounts");
+  const response = await get(e, SETUP, await as("admin@example.com"));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /migreringarna/);
 });

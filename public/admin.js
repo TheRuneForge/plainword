@@ -11,7 +11,10 @@ const esc = (s) =>
 // The token is optional: a person who came through Cloudflare Access and has an admin account needs none.
 function auth() {
   const t = tokenEl.value.trim();
-  if (!t) return {};
+  if (!t) {
+    sessionStorage.removeItem("plainword-admin-token");
+    return {};
+  }
   sessionStorage.setItem("plainword-admin-token", t);
   return { authorization: `Bearer ${t}` };
 }
@@ -68,26 +71,41 @@ const setupEl = document.querySelector("#setup");
 function renderSetup(s) {
   // Redrawing the panel after an add or a remove must not fold it up again.
   const open = setupEl.querySelector("details")?.open ? " open" : "";
+  const parts = [];
   if (!s.accessConfigured) {
-    setupEl.innerHTML =
-      '<div class="hint">Cloudflare Access är inte konfigurerat, så adminkonton är avstängda. Logga in med ADMIN_TOKEN nedan.</div>';
-  } else if (!s.hasAdmin) {
-    setupEl.innerHTML = s.signedIn
-      ? `<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Skapa det första för <strong>${esc(s.email)}</strong>, som du är inloggad som via Cloudflare Access.</p><div class="actions"><button class="btn primary" data-claim type="button">Skapa adminkonto</button></div>`
-      : '<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Logga in via Cloudflare Access för att skapa det första.</p>';
-  } else if (s.isAdmin) {
-    const rows = (s.admins || [])
-      .map(
-        (a) =>
-          `<li>${esc(a.email)} <button class="btn" data-remove="${esc(a.email)}" type="button">Ta bort</button></li>`,
-      )
-      .join("");
-    setupEl.innerHTML = `<details${open}><summary>Adminkonton</summary><ul>${rows}</ul><label class="field"><span>Lägg till e-postadress</span><input id="new-admin" type="email" maxlength="254" autocomplete="off"></label><div class="actions"><button class="btn primary" data-add type="button">Lägg till</button></div></details>`;
+    parts.push(
+      '<div class="hint">Cloudflare Access är inte konfigurerat, så adminkonton är avstängda. Logga in med ADMIN_TOKEN nedan.</div>',
+    );
   } else {
+    if (!s.hasAdmin) {
+      parts.push(
+        s.signedIn
+          ? `<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Skapa det första för <strong>${esc(s.email)}</strong>, som du är inloggad som via Cloudflare Access.</p><div class="actions"><button class="btn primary" data-claim type="button">Skapa adminkonto</button></div>`
+          : '<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Logga in via Cloudflare Access för att skapa det första.</p>',
+      );
+    }
+    if (s.isAdmin) {
+      const rows = (s.admins || [])
+        .map(
+          (a) =>
+            `<li>${esc(a.email)}${a.email === s.email ? "" : ` <button class="btn" data-remove="${esc(a.email)}" type="button">Ta bort</button>`}</li>`,
+        )
+        .join("");
+      parts.push(
+        `<details${open}><summary>Adminkonton</summary><ul>${rows}</ul><label class="field"><span>Lägg till e-postadress</span><input id="new-admin" type="email" maxlength="254" autocomplete="off"></label><div class="actions"><button class="btn primary" data-add type="button">Lägg till</button></div></details>`,
+      );
+    } else if (s.hasAdmin && s.signedIn) {
+      parts.push(
+        `<div class="hint">Du är inloggad som <strong>${esc(s.email)}</strong>, men det kontot är inte admin. Be en admin lägga till din e-postadress.</div>`,
+      );
+    }
+  }
+  if (!parts.length) {
     setupEl.innerHTML = "";
     setupEl.classList.add("hidden");
     return;
   }
+  setupEl.innerHTML = parts.join("");
   setupEl.classList.remove("hidden");
 }
 async function loadSetup() {
@@ -95,8 +113,9 @@ async function loadSetup() {
     const s = await api("/admin/api/setup");
     renderSetup(s);
     return s;
-  } catch {
-    setupEl.classList.add("hidden");
+  } catch (err) {
+    setupEl.innerHTML = `<div class="hint">${esc(err.message || "Adminstatus kunde inte läsas.")}</div>`;
+    setupEl.classList.remove("hidden");
     return null;
   }
 }
