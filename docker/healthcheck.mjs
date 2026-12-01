@@ -7,8 +7,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 
 const PATH = "/";
-// Only the tests set this; the entrypoint always writes the default location.
-const PORT_FILE = process.env.WRANGLER_PORT_FILE || "/tmp/wrangler-port";
+const PORT_FILE = "/tmp/wrangler-port";
 
 let port = 8787;
 try {

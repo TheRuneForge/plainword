@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
@@ -22,29 +21,27 @@ test("the entrypoint writes the port wrangler binds to, where the health check r
   assert.ok(entrypoint.indexOf(">/tmp/wrangler-port") < entrypoint.indexOf("exec npx wrangler dev"));
 });
 
+// The script reads the one fixed file the entrypoint writes, so the test writes it too and puts back
+// what was there before.
+const PORT_FILE = "/tmp/wrangler-port";
+const before = existsSync(PORT_FILE) ? readFileSync(PORT_FILE) : null;
+test.after(() => (before === null ? rmSync(PORT_FILE, { force: true }) : writeFileSync(PORT_FILE, before)));
+
 // Runs the health check against a server answering with `status`, or against a closed port.
-async function check(status, { portFile } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "plainword-health-"));
+async function check(status) {
   const server = http.createServer((request, response) => {
-    response.writeHead(status, status >= 300 && status < 400 ? { location: "/elsewhere" } : {});
+    response.writeHead(status ?? 200, status >= 300 && status < 400 ? { location: "/elsewhere" } : {});
     response.end("x");
   });
   try {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     const { port } = server.address();
     if (status === null) await new Promise((done) => server.close(done));
-    const file = join(dir, "port");
-    if (portFile === undefined) writeFileSync(file, `${port}\n`);
-    else if (portFile !== null) writeFileSync(file, portFile);
-    const child = spawn("node", ["docker/healthcheck.mjs"], {
-      cwd: root,
-      env: { ...process.env, WRANGLER_PORT_FILE: file },
-      stdio: "ignore",
-    });
+    writeFileSync(PORT_FILE, `${port}\n`);
+    const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
     return await new Promise((done) => child.on("exit", done));
   } finally {
     server.close();
-    rmSync(dir, { recursive: true, force: true });
   }
 }
 
