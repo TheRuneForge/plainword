@@ -108,6 +108,24 @@ In the Cloudflare dashboard:
    Two things to know before switching previews on. First, Workers Builds runs the code of the branch it builds with the build token (Workers Scripts: Edit, D1: Edit), so anyone who can push a branch to the repository can run commands with that token; the guards above protect against a wrong command, not against a branch whose `tools/setup.mjs` has been changed. Keep push access to the repository to people you trust, or leave previews off. Second, every preview shares the one `plainword-preview` database, so previews of different branches see each other's data; it is separate from production, which a preview never touches.
 6. Once, after the first deploy, set the Worker secrets (see above): `npx wrangler secret put ADMIN_TOKEN --name plainword` and `TURNSTILE_SECRET`. Deploys never remove them.
 
+**From zero to a running site, by command.** Almost everything can be done from a terminal; two steps cannot. The two steps are authorising Cloudflare's GitHub app for the repository (once per Cloudflare account, in the dashboard: Workers & Pages → Create → Import a repository, then pick the repository and stop before the last button) and creating the API tokens (a token cannot create itself). With those done and the repository cloned, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` exported (the token needs Workers Scripts: Edit, D1: Edit, Workers CI: Edit and Zone: Workers Routes: Edit):
+
+```sh
+sh tools/deploy.sh .cloudflare.env
+```
+
+That creates the Worker `plainword` and its database. Then the secrets:
+
+```sh
+npx wrangler secret put ADMIN_TOKEN --name plainword
+```
+
+```sh
+npx wrangler secret put TURNSTILE_SECRET --name plainword
+```
+
+Then the build configuration, which Wrangler has no command for but the Cloudflare API has. The IDs come from GitHub (`gh api repos/OWNER/REPO --jq '.id'` and `--jq '.owner.id'`) and from Cloudflare (`curl` against `/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts`, the field `tag` of the Worker). The calls are `PUT /accounts/$CLOUDFLARE_ACCOUNT_ID/builds/repos/connections` (repository connection), `POST .../builds/tokens` (build token, from a user token made in the dashboard), `POST .../builds/triggers` (the build and deploy commands and branch `main` from the list above) and `PATCH .../builds/triggers/{trigger_uuid}/environment_variables` (the build variables). The request bodies are in the Cloudflare API reference under Workers Builds. These calls have not been run against a real account in this repository's tests; the dashboard steps above are the tested way.
+
 Safety rules of `tools/setup.mjs`, which must stay true: the database is found only by its exact name (`D1_DATABASE_NAME`, default `plainword`) and reused; it is created only when absent; nothing is deleted, renamed, emptied or recreated; migrations (`wrangler d1 migrations apply DB --remote`) run only against the database it resolved; if `D1_DATABASE_ID` is set and does not match that database, it stops; the token is only sent to the Cloudflare API and wrangler, never printed. `node tools/setup.mjs --check` (with `CLOUDFLARE_API_TOKEN` set) only reads and says what would be created. `--preview` does the same against the separate `-preview` database, and renders no route. A preview stops, before it changes anything, if its database is the pinned production ID or one the production Worker is bound to. Wrangler records applied migrations by file name, so never edit a migration file in `migrations/` that has been applied (also by a preview); add a new numbered file for each change. All API calls go through one function, which the tests in `test/setup.test.js` replace with a mock.
 
 The earlier GitHub Actions deploy was removed. The repository secrets it used (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_HOST`, `ALIAS_HOST`, `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`, `D1_DATABASE_NAME`, `D1_DATABASE_ID`, `THEME_KEY_PREFIX`, `THEME_COOKIE_DOMAIN`, `SITE_FAMILY`, `RELATED_SITE_HTML`) are no longer used and can be deleted by the owner once Workers Builds has deployed successfully. Never put tokens, IDs or host names in the repository.
