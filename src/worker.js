@@ -581,8 +581,12 @@ async function handleSetupStatus(request, env) {
     isAdmin: Boolean(caller),
   };
   if (caller) {
-    const { results } = await env.DB.prepare(`SELECT email, created_at FROM admin_accounts ORDER BY email`).all();
-    body.admins = results;
+    try {
+      const { results } = await env.DB.prepare(`SELECT email, created_at FROM admin_accounts ORDER BY email`).all();
+      body.admins = results;
+    } catch {
+      return json({ error: "Adminkonton kan inte läsas. Har databasmigreringarna körts?" }, { status: 503 });
+    }
   }
   return json(body, { headers: { "cache-control": "no-store" } });
 }
@@ -625,14 +629,34 @@ async function handleSetupChange(request, env) {
   // an account removed after the check above cannot still add or remove one. A token holder has no row.
   const stillAdmin = caller.email ? "EXISTS (SELECT 1 FROM admin_accounts WHERE email = ?)" : "1";
   const callerArgs = caller.email ? [caller.email] : [];
+  // What the write did decides the answer, not a later read: a read that fails or that sees another
+  // state must not turn an account that was added into a 401, or a missing one into a 200.
+  const unreadable = () => json({ error: "Adminkonton kan inte läsas. Försök igen." }, { status: 503 });
+  const stateAfter = async () => {
+    const row = await env.DB.prepare(
+      `SELECT EXISTS (SELECT 1 FROM admin_accounts WHERE email = ?) AS callerFound,
+              EXISTS (SELECT 1 FROM admin_accounts WHERE email = ?) AS targetFound`,
+    )
+      .bind(caller.email ?? "", email)
+      .first();
+    return { callerFound: caller.email === null || Boolean(row?.callerFound), targetFound: Boolean(row?.targetFound) };
+  };
   if (action === "add") {
-    await env.DB.prepare(
+    const result = await env.DB.prepare(
       `INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) SELECT ?, ?, ? WHERE ${stillAdmin}`,
     )
       .bind(email, now, caller.email ?? "token", ...callerArgs)
       .run();
-    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
-    return json({ ok: true, email });
+    if (result.meta.changes) return json({ ok: true, email, added: true });
+    let state;
+    try {
+      state = await stateAfter();
+    } catch {
+      return unreadable();
+    }
+    if (!state.callerFound) return json({ error: "Unauthorized" }, { status: 401 });
+    if (state.targetFound) return json({ ok: true, email, added: false });
+    return json({ error: "Kontot lades inte till. Försök igen." }, { status: 409 });
   }
   if (email === caller.email) return json({ error: "Du kan inte ta bort ditt eget adminkonto." }, { status: 409 });
   // The last admin cannot be removed: with none left, anyone who gets through Access could claim the first.
@@ -642,9 +666,14 @@ async function handleSetupChange(request, env) {
     .bind(email, ...callerArgs)
     .run();
   if (!result.meta.changes) {
-    if (caller.email && !(await isAdminAccount(env, caller.email))) return json({ error: "Unauthorized" }, { status: 401 });
-    const exists = await env.DB.prepare(`SELECT 1 AS found FROM admin_accounts WHERE email = ?`).bind(email).first();
-    return exists
+    let state;
+    try {
+      state = await stateAfter();
+    } catch {
+      return unreadable();
+    }
+    if (!state.callerFound) return json({ error: "Unauthorized" }, { status: 401 });
+    return state.targetFound
       ? json({ error: "Det sista adminkontot kan inte tas bort." }, { status: 409 })
       : json({ error: "Adminkontot hittades inte." }, { status: 404 });
   }

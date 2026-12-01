@@ -108,13 +108,23 @@ In the Cloudflare dashboard:
    Two things to know before switching previews on. First, Workers Builds runs the code of the branch it builds with the build token (Workers Scripts: Edit, D1: Edit), so anyone who can push a branch to the repository can run commands with that token; the guards above protect against a wrong command, not against a branch whose `tools/setup.mjs` has been changed. Keep push access to the repository to people you trust, or leave previews off. Second, every preview shares the one `plainword-preview` database, so previews of different branches see each other's data; it is separate from production, which a preview never touches.
 6. Once, after the first deploy, set the Worker secrets (see above): `npx wrangler secret put ADMIN_TOKEN --name plainword` and `TURNSTILE_SECRET`. Deploys never remove them.
 
-**From zero to a running site, by command.** Almost everything can be done from a terminal; two steps cannot. The two steps are authorising Cloudflare's GitHub app for the repository (once per Cloudflare account, in the dashboard: Workers & Pages → Create → Import a repository, then pick the repository and stop before the last button) and creating the API tokens (a token cannot create itself). With those done and the repository cloned, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` exported (the token needs Workers Scripts: Edit, D1: Edit, Workers CI: Edit and Zone: Workers Routes: Edit):
+**From zero to a running site, by command.** Almost everything can be done from a terminal; two steps cannot. The two steps are authorising Cloudflare's GitHub app for the repository (once per Cloudflare account, in the dashboard: Workers & Pages → Create → Import a repository, then pick the repository and stop before the last button) and creating the API tokens (a token cannot create itself). With those done and the repository cloned, export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the token needs Workers Scripts: Edit, D1: Edit, Workers CI: Edit and Zone: Workers Routes: Edit). `tools/deploy.sh` does not create the database, so create it first and put its ID in the values file; the Turnstile widget is made in the dashboard, as in the steps above:
+
+```sh
+npx wrangler d1 create plainword
+```
+
+```sh
+cp cloudflare.example.env .cloudflare.env
+```
+
+Fill in `.cloudflare.env` with the database ID that the first command printed and your other values, then deploy once. That creates the Worker `plainword`, applies the migrations and uploads the code:
 
 ```sh
 sh tools/deploy.sh .cloudflare.env
 ```
 
-That creates the Worker `plainword` and its database. Then the secrets:
+Once the build configuration below is in place, Workers Builds looks the database up by name and `D1_DATABASE_ID` is no longer needed. Then the secrets:
 
 ```sh
 npx wrangler secret put ADMIN_TOKEN --name plainword

@@ -83,7 +83,26 @@ test("keys that cannot be fetched give no identity and never throw", async () =>
   const key = await makeKey();
   const token = await sign(key, {}, { now: NOW });
   assert.equal(await identity(token, accessEnv, keysFetch([key], { status: 500 })), null);
-  assert.equal(await identity(token, accessEnv, async () => { throw new Error("offline"); }), null);
+  resetAccessKeyCache();
+  let calls = 0;
+  assert.equal(await identity(token, accessEnv, async () => { calls++; throw new Error("offline"); }), null);
+  assert.equal(calls, 1, "the throwing fetch was really called");
+});
+
+test("an answer without a key list does not replace the keys that work", async () => {
+  const key = await makeKey();
+  let body = { keys: [key.jwk] };
+  const fetchImpl = async () => new Response(JSON.stringify(body));
+  assert.ok(await identity(await sign(key, {}, { now: NOW }), accessEnv, fetchImpl, NOW));
+  body = {};
+  const later = NOW + 3_700_000;
+  assert.ok(await identity(await sign(key, {}, { now: later }), accessEnv, fetchImpl, later), "{} keeps the old keys");
+  body = { keys: "nope" };
+  const again = later + 61_000;
+  assert.ok(await identity(await sign(key, {}, { now: again }), accessEnv, fetchImpl, again), "a non-array keeps them too");
+  body = { keys: [] };
+  const last = again + 61_000;
+  assert.equal(await identity(await sign(key, {}, { now: last }), accessEnv, fetchImpl, last), null, "an explicit empty list replaces them");
 });
 
 test("a token with an unknown key id fetches the keys again at most once a minute", async () => {

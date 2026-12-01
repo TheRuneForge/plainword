@@ -222,3 +222,57 @@ test("an admin removed between the check and the change cannot add or remove an 
     assert.deepEqual(rows, ["admin@example.com", "victim@example.com"], action);
   }
 });
+
+const STATE_QUERY = /^SELECT EXISTS/;
+const failing = (e, pattern) => {
+  const real = e.DB.prepare;
+  e.DB.prepare = (sql) => (pattern.test(sql) ? { bind: () => ({ first: async () => { throw new Error("D1 down"); }, all: async () => { throw new Error("D1 down"); } }) } : real(sql));
+};
+
+test("an account that was added is reported as added even if the next read fails", async () => {
+  const e = env();
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  failing(e, STATE_QUERY);
+  const res = await post(e, SETUP, { action: "add", email: "carol@example.com" }, await as("admin@example.com"));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, email: "carol@example.com", added: true });
+  assert.ok(e.DB.raw.prepare("SELECT 1 FROM admin_accounts WHERE email = 'carol@example.com'").get());
+});
+
+test("a change whose result cannot be read afterwards answers 503, not 401", async () => {
+  for (const action of ["add", "remove"]) {
+    const token = "t".repeat(40);
+    const e = env({ ADMIN_TOKEN: token });
+    await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+    failing(e, STATE_QUERY);
+    // Adding an account that already exists, and removing the last one, both change nothing and need the read.
+    const res = await post(e, SETUP, { action, email: "admin@example.com" }, { authorization: `Bearer ${token}` });
+    assert.notEqual(res.status, 401, action);
+    assert.equal(res.status, 503, action);
+  }
+});
+
+test("an add that wrote nothing is not reported as done, even if the caller is back by the time it is checked", async () => {
+  const e = env();
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  await post(e, SETUP, { action: "add", email: "second@example.com" }, await as("admin@example.com"));
+  const real = e.DB.prepare;
+  e.DB.prepare = (sql) => {
+    if (/^INSERT OR IGNORE INTO admin_accounts/.test(sql)) e.DB.raw.prepare("DELETE FROM admin_accounts WHERE email = 'second@example.com'").run();
+    if (STATE_QUERY.test(sql)) e.DB.raw.prepare("INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) VALUES ('second@example.com', 'x', 'x')").run();
+    return real(sql);
+  };
+  const res = await post(e, SETUP, { action: "add", email: "late@example.com" }, await as("second@example.com"));
+  assert.equal(res.status, 409);
+  assert.equal(e.DB.raw.prepare("SELECT 1 FROM admin_accounts WHERE email = 'late@example.com'").get(), undefined);
+});
+
+test("an admin list that cannot be read gives 503 in the wizard status", async () => {
+  const e = env();
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  const real = e.DB.prepare;
+  e.DB.prepare = (sql) => (/ORDER BY email/.test(sql) ? { all: async () => { throw new Error("D1 down"); } } : real(sql));
+  const res = await get(e, SETUP, await as("admin@example.com"));
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /Adminkonton/);
+});

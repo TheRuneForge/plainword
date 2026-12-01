@@ -33,8 +33,10 @@ async function fetchKeys(team, fetchImpl) {
   const response = await fetchImpl(`https://${team}/cdn-cgi/access/certs`, { signal: AbortSignal.timeout(5_000) });
   if (!response.ok) throw new Error(`Access keys: HTTP ${response.status}`);
   const { keys } = await response.json();
+  // An answer without a key list is not an empty key set: keep what works rather than lock everyone out.
+  if (!Array.isArray(keys)) throw new Error("Access keys: no key list");
   const imported = new Map();
-  for (const jwk of Array.isArray(keys) ? keys : []) {
+  for (const jwk of keys) {
     if (jwk?.kty !== "RSA" || typeof jwk.kid !== "string") continue;
     const key = await crypto.subtle.importKey(
       "jwk",

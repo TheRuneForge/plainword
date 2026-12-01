@@ -108,13 +108,23 @@ I Cloudflares kontrollpanel:
    Två saker att veta innan förhandsbyggen slås på. För det första kör Workers Builds den byggda grenens egen kod med byggtoken (Workers Scripts: Edit, D1: Edit), så den som kan pusha en gren till repot kan köra kommandon med den token; spärrarna ovan skyddar mot fel kommando, inte mot en gren där `tools/setup.mjs` har ändrats. Begränsa push-åtkomsten till personer du litar på, eller låt förhandsbyggen vara av. För det andra delar alla förhandsversioner den enda databasen `plainword-preview`, så förhandsversioner av olika grenar ser varandras data; den är skild från produktionen, som ett förhandsbygge aldrig rör.
 6. En gång efter första driftsättningen: sätt Worker-hemligheterna (se ovan), `npx wrangler secret put ADMIN_TOKEN --name plainword` och `TURNSTILE_SECRET`. De tas aldrig bort av en driftsättning.
 
-**Från noll till en körande sajt, med kommandon.** Nästan allt går att göra från en terminal; två steg går inte. De två stegen är att ge Cloudflares GitHub-app tillgång till repot (en gång per Cloudflare-konto, i dashboarden: Workers & Pages → Create → Import a repository, välj repot och sluta före sista knappen) och att skapa API-tokens (en token kan inte skapa sig själv). När det är gjort, repot är klonat och `CLOUDFLARE_API_TOKEN` och `CLOUDFLARE_ACCOUNT_ID` är exporterade (token behöver Workers Scripts: Edit, D1: Edit, Workers CI: Edit och Zone: Workers Routes: Edit):
+**Från noll till en körande sajt, med kommandon.** Nästan allt går att göra från en terminal; två steg går inte. De två stegen är att ge Cloudflares GitHub-app tillgång till repot (en gång per Cloudflare-konto, i dashboarden: Workers & Pages → Create → Import a repository, välj repot och sluta före sista knappen) och att skapa API-tokens (en token kan inte skapa sig själv). När det är gjort och repot är klonat, exportera `CLOUDFLARE_API_TOKEN` och `CLOUDFLARE_ACCOUNT_ID` (token behöver Workers Scripts: Edit, D1: Edit, Workers CI: Edit och Zone: Workers Routes: Edit). `tools/deploy.sh` skapar inte databasen, så skapa den först och lägg dess ID i värdefilen; Turnstile-widgeten skapas i dashboarden, som i stegen ovan:
+
+```sh
+npx wrangler d1 create plainword
+```
+
+```sh
+cp cloudflare.example.env .cloudflare.env
+```
+
+Fyll i `.cloudflare.env` med databas-ID:t som det första kommandot skrev ut och dina andra värden, och driftsätt sedan en gång. Det skapar Workern `plainword`, tillämpar migreringarna och laddar upp koden:
 
 ```sh
 sh tools/deploy.sh .cloudflare.env
 ```
 
-Det skapar Workern `plainword` och dess databas. Därefter hemligheterna:
+När byggkonfigurationen nedan är på plats slår Workers Builds upp databasen via namn och `D1_DATABASE_ID` behövs inte längre. Därefter hemligheterna:
 
 ```sh
 npx wrangler secret put ADMIN_TOKEN --name plainword

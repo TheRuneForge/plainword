@@ -191,7 +191,7 @@ async function refuseProductionDatabase(api, account, preview, config, dbName) {
   let bound = [];
   try {
     const settings = await api("GET", `/accounts/${account}/workers/scripts/${WORKER}/settings`);
-    bound = Array.isArray(settings?.bindings) ? settings.bindings.filter((b) => b?.type === "d1").map((b) => b.id) : [];
+    bound = Array.isArray(settings?.bindings) ? settings.bindings.filter((b) => b?.type === "d1").map((b) => b.database_id ?? b.id) : [];
   } catch (error) {
     // A Worker that was never deployed has no settings, and so no database to protect.
     if (!/HTTP 404/.test(String(error?.message))) throw error;
@@ -246,6 +246,7 @@ export async function setup({
   say = console.log,
   root = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
   outDir = join(root, "build"),
+  redirectRoot = root, // where .wrangler/deploy/config.json is written; the tests give it a directory of its own
 } = {}) {
   const check = argv.includes("--check");
   const build = argv.includes("--workers-build");
@@ -325,8 +326,8 @@ export async function setup({
   say("Migrations applied.");
   if (postinstall) {
     // wrangler follows this redirect from the repo root, for "preview" as well as "deploy".
-    mkdirSync(join(root, ".wrangler/deploy"), { recursive: true });
-    writeFileSync(join(root, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: "../../build/wrangler.jsonc" })}\n`);
+    mkdirSync(join(redirectRoot, ".wrangler/deploy"), { recursive: true });
+    writeFileSync(join(redirectRoot, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: "../../build/wrangler.jsonc" })}\n`);
   }
   say(preview ? "Preview build: the Worker is rendered into build/ and uses its own database." : "The deploy command now uploads the Worker from build/.");
 }

@@ -16,7 +16,12 @@ const UUID = "11111111-2222-3333-4444-555555555555";
 
 function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "", workerBindings, settingsStatus = 200 } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
-  t.after(() => rmSync(outDir, { recursive: true, force: true }));
+  // The Wrangler redirect goes to a directory of its own, never into the working copy.
+  const redirectRoot = mkdtempSync(join(tmpdir(), "setup-redirect-"));
+  t.after(() => {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(redirectRoot, { recursive: true, force: true });
+  });
   const requests = [];
   const calls = [];
   const lines = [];
@@ -57,8 +62,8 @@ function harness(t, { databases = [], env = {}, failCreate, failList, listStatus
   };
   const base = { PUBLIC_HOST: "terms.example.com", TURNSTILE_HOSTNAMES: "terms.example.com", SKIP_DOCS: "1", PATH: process.env.PATH };
   const go = (flag, extra = {}) =>
-    setup({ argv: [flag], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...base, ...env, ...extra }, fetch, run, say: (m) => lines.push(m), root, outDir });
-  return { go, requests, calls, lines, outDir, store };
+    setup({ argv: [flag], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...base, ...env, ...extra }, fetch, run, say: (m) => lines.push(m), root, outDir, redirectRoot });
+  return { go, requests, calls, lines, outDir, store, redirectFile: join(redirectRoot, ".wrangler/deploy/config.json") };
 }
 const writes = (h) => h.requests.filter((r) => r.method !== "GET");
 
@@ -362,6 +367,10 @@ test("a preview refuses a database that is the production database, and changes 
   const PREVIEW = "plainword-preview";
   const cases = {
     "the pinned production ID": { databases: [{ name: PREVIEW, uuid: UUID }], env: { D1_DATABASE_ID: UUID } },
+    "a database the production Worker is bound to, as the API names it (database_id)": {
+      databases: [{ name: PREVIEW, uuid: UUID }],
+      workerBindings: [{ type: "d1", name: "DB", database_id: UUID }],
+    },
     "a database the production Worker is bound to": {
       databases: [{ name: PREVIEW, uuid: UUID }],
       workerBindings: [{ type: "d1", name: "DB", id: UUID.toUpperCase() }],
@@ -466,14 +475,12 @@ test("--preview works on any branch, and checks the settings like a build", asyn
 
 test("a preview build needs no build variables: without a host name the Worker is rendered without a route", async (t) => {
   for (const flag of ["--preview", "--postinstall"]) {
-    const file = redirect(t);
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }], env: { PUBLIC_HOST: "", TURNSTILE_HOSTNAMES: "" } });
     await h.go(flag, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
     const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
     assert.doesNotMatch(config, /"pattern"/, flag);
     assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/, flag);
     assert.match(config, /"database_name": "plainword-preview"/);
-    rmSync(file, { force: true });
   }
   await assert.rejects(harness(t).go("--workers-build", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
 });
@@ -486,16 +493,9 @@ test("the production build runs on main, and outside Workers Builds without a br
   }
 });
 
-function redirect(t) {
-  const file = join(root, ".wrangler/deploy/config.json");
-  rmSync(file, { force: true });
-  t.after(() => rmSync(file, { force: true }));
-  return file;
-}
-
 test("--postinstall on a branch other than main prepares the preview, and points wrangler at the copy", async (t) => {
-  const file = redirect(t);
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  const file = h.redirectFile;
   await h.go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
   assert.deepEqual(h.store.map((d) => d.name).sort(), ["plainword", "plainword-preview"]);
   assert.equal(h.calls.length, 1, "the preview database is migrated");
@@ -504,10 +504,10 @@ test("--postinstall on a branch other than main prepares the preview, and points
 });
 
 test("--postinstall does nothing outside Workers Builds, on main, and when the branch is unknown", async (t) => {
-  const file = redirect(t);
   for (const extra of [{}, { WORKERS_CI_BRANCH: "feature/x" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" }, { WORKERS_CI: "1" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: " " }]) {
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
     await h.go("--postinstall", extra);
+    const file = h.redirectFile;
     assert.deepEqual(h.requests, [], JSON.stringify(extra));
     assert.deepEqual(h.calls, []);
     assert.deepEqual(readdirOrEmpty(h.outDir), []);
