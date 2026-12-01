@@ -245,7 +245,7 @@ test("the documentation step runs when python3 is new enough and is skipped othe
 });
 
 test("the deploy command in the README is the one this script is built for", () => {
-  const doc = readFileSync(join(root, "docs/eng/README.md"), "utf8");
+  const doc = readFileSync(join(root, "README.md"), "utf8");
   assert.ok(doc.includes("node tools/setup.mjs --workers-build && cd build && npx wrangler deploy"));
   assert.ok(!existsSync(join(root, ".github/workflows/deploy.yml")));
 });

@@ -4,16 +4,16 @@
 # is set, so the build does not depend on the address it is served from.
 [project]
 site_name = "Plainword"
-site_description = "Svenskt uppslagsverk i enkel svenska som jämför vardagligt och officiellt språkbruk."
+site_description = "A Swedish plain-language reference that compares everyday and official or legal use of terms."
 repo_url = "https://github.com/TheRuneForge/plainword"
 docs_dir = "site-docs"
 nav = [
   { "Start" = "index.md" },
-  { "English" = "eng/README.md" },
+  { "Svenska" = "sv/README.md" },
 ]
 
 [project.theme]
-language = "sv"
+language = "en"
 font = false
 features = [
   "content.code.copy",
@@ -26,10 +26,10 @@ features = [
 media = "(prefers-color-scheme: light)"
 scheme = "default"
 toggle.icon = "lucide/sun"
-toggle.name = "Byt till mörkt läge"
+toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
-toggle.name = "Byt till ljust läge"
+toggle.name = "Switch to light mode"
