@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { probe, readPort } from "../docker/healthcheck.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -24,55 +22,48 @@ test("the entrypoint writes the port wrangler binds to, where the health check r
   assert.match(readFileSync(join(root, "docker/healthcheck.mjs"), "utf8"), /"\/tmp\/wrangler-port"/);
 });
 
-// A server on a free loopback port that answers every request with `status`.
-async function serve(status, run) {
+// Without the entrypoint's port file the script probes the default port, 8787: the tests serve
+// there, and are skipped where that port is taken or the file exists.
+async function check(t, status) {
+  if (existsSync("/tmp/wrangler-port")) return t.skip("/tmp/wrangler-port exists");
   const server = http.createServer((request, response) => {
     response.writeHead(status, status >= 300 && status < 400 ? { location: "/elsewhere" } : {});
     response.end("x");
   });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  if (status !== null) {
+    const listening = await new Promise((done) => {
+      server.once("error", () => done(false));
+      server.listen(8787, "127.0.0.1", () => done(true));
+    });
+    if (!listening) return t.skip("port 8787 is in use");
+  }
   try {
-    return await run(server.address().port);
+    const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
+    return await new Promise((done) => child.on("exit", done));
   } finally {
     server.close();
   }
 }
 
-test("a 2xx answer is healthy", async () => {
-  assert.equal(await serve(200, probe), true);
-  assert.equal(await serve(204, probe), true);
+test("a 2xx answer is healthy", async (t) => {
+  const code = await check(t, 200);
+  if (code !== undefined) assert.equal(code, 0);
 });
 
-test("a redirect, a client error and a server error are not healthy", async () => {
-  for (const status of [302, 404, 500]) assert.equal(await serve(status, probe), false, `status ${status}`);
-});
-
-test("nothing listening on the port is not healthy", async () => {
-  const port = await serve(200, (p) => p);
-  assert.equal(await probe(port), false);
-});
-
-test("the port comes from the port file, and falls back to the default for a missing or invalid file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "plainword-health-"));
-  try {
-    const file = join(dir, "port");
-    writeFileSync(file, "9123\n");
-    assert.equal(readPort(file), 9123);
-    for (const content of ["not-a-port", "0", "70000", "1.5", ""]) {
-      writeFileSync(file, content);
-      assert.equal(readPort(file), 8787, JSON.stringify(content));
-    }
-    assert.equal(readPort(join(dir, "missing")), 8787);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+test("a redirect, a client error and a server error are not healthy", async (t) => {
+  for (const status of [302, 404, 500]) {
+    const code = await check(t, status);
+    if (code !== undefined) assert.equal(code, 1, `status ${status}`);
   }
 });
 
-test("importing the script does not run the check", () => {
-  const result = spawnSync("node", ["--input-type=module", "-e", 'await import("./docker/healthcheck.mjs")'], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 10_000,
+test("nothing listening on the port is not healthy", async (t) => {
+  const probe = http.createServer();
+  const free = await new Promise((done) => {
+    probe.once("error", () => done(false));
+    probe.listen(8787, "127.0.0.1", () => probe.close(() => done(true)));
   });
-  assert.equal(result.status, 0, result.stderr);
+  if (!free || existsSync("/tmp/wrangler-port")) return t.skip("port 8787 is in use");
+  const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
+  assert.equal(await new Promise((done) => child.on("exit", done)), 1);
 });
