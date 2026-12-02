@@ -12,3 +12,10 @@ test("tracked production config cannot be sanitized into a preview-only config",
   assert.match(config, /"pattern"\s*:\s*"__ALIAS_HOST__"/);
   assert.match(config, /"run_worker_first"\s*:\s*true/);
 });
+
+test("preview URLs are on and the workers.dev route stays off", async () => {
+  const config = await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+
+  assert.match(config, /"preview_urls"\s*:\s*true/);
+  assert.match(config, /"workers_dev"\s*:\s*false/);
+});
