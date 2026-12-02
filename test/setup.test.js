@@ -302,7 +302,11 @@ test("line breaks and quotes in settings are rejected before anything is created
 test("an alias host written with å, ä or ö is accepted, as the Worker and the production check expect", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
   await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-5qa.example.com" });
-  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"pattern": "tjänst\.example\.com"/);
+  // Cloudflare stores the domain as punycode, so the route is written that way: a route with å, ä or ö
+  // never equals the stored one and wrangler would try to create the record again.
+  const rendered = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(rendered, /"pattern": "xn--tjnst-hra\.example\.com"/);
+  assert.doesNotMatch(rendered, /tjänst/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj\u00e4nst.example.com/x" }), /ALIAS_HOST/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj$nst.example.com" }), /ALIAS_HOST/);
 });

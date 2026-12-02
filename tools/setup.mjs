@@ -30,7 +30,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
+import { domainToASCII, pathToFileURL, fileURLToPath } from "node:url";
 
 const WORKER = "plainword"; // the "name" in wrangler.jsonc
 const PRODUCTION_BRANCH = "main";
@@ -81,8 +81,14 @@ function checkSettings(get, build) {
   const checked = new Map();
   for (const [name, pattern] of Object.entries(SAFE)) {
     // Host names are not case sensitive, and the Worker compares the team domain in lower case.
-    const value = name === "ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
+    let value = name === "ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
+    // Cloudflare stores a custom domain in its ASCII (punycode) form. A route written with å, ä or ö
+    // never equals the stored one, so wrangler would try to create the record again and the deploy fails.
+    if (name === "ALIAS_HOST" && value) {
+      value = domainToASCII(value);
+      if (!value) throw new SetupError("ALIAS_HOST is not a valid host name.");
+    }
     checked.set(name, value);
   }
   // Shown as text on the page.
