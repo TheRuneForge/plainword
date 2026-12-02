@@ -157,7 +157,8 @@ if (isWithin(source, out)) {
   if (!GENERATED.includes(outputRelative.split(sep)[0]))
     throw new Error("An output directory inside the repository must be a dedicated generated directory.");
   try {
-    execFileSync("git", ["check-ignore", "--quiet", "--no-index", "--", outputRelative], {
+    // The trailing slash says it is a directory, which the ignore patterns (build/) need when it does not exist yet.
+    execFileSync("git", ["check-ignore", "--quiet", "--no-index", "--", `${outputRelative}/`], {
       cwd: source,
       stdio: "ignore",
     });

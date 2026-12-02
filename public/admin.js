@@ -8,9 +8,13 @@ const esc = (s) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
+// The token is optional: a person who came through Cloudflare Access and has an admin account needs none.
 function auth() {
   const t = tokenEl.value.trim();
-  if (!t) throw new Error("Admin-token saknas.");
+  if (!t) {
+    sessionStorage.removeItem("plainword-admin-token");
+    return {};
+  }
   sessionStorage.setItem("plainword-admin-token", t);
   return { authorization: `Bearer ${t}` };
 }
@@ -63,6 +67,78 @@ function renderTerms(items) {
     )
     .join("");
 }
+const setupEl = document.querySelector("#setup");
+function renderSetup(s) {
+  // Redrawing the panel after an add or a remove must not fold it up again.
+  const open = setupEl.querySelector("details")?.open ? " open" : "";
+  const parts = [];
+  if (!s.accessConfigured) {
+    parts.push(
+      '<div class="hint">Cloudflare Access är inte konfigurerat, så adminkonton är avstängda. Logga in med ADMIN_TOKEN nedan.</div>',
+    );
+  } else {
+    if (!s.hasAdmin) {
+      parts.push(
+        s.signedIn
+          ? `<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Skapa det första för <strong>${esc(s.email)}</strong>, som du är inloggad som via Cloudflare Access. Om ACCESS_FIRST_ADMIN inte är satt, fyll i ADMIN_TOKEN nedan först.</p><div class="actions"><button class="btn primary" data-claim type="button">Skapa adminkonto</button></div>`
+          : '<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Logga in via Cloudflare Access för att skapa det första.</p>',
+      );
+    }
+    if (s.isAdmin) {
+      const rows = (s.admins || [])
+        .map(
+          (a) =>
+            `<li>${esc(a.email)}${a.email === s.email ? "" : ` <button class="btn" data-remove="${esc(a.email)}" type="button">Ta bort</button>`}</li>`,
+        )
+        .join("");
+      parts.push(
+        `<details${open}><summary>Adminkonton</summary><ul>${rows}</ul><label class="field"><span>Lägg till e-postadress</span><input id="new-admin" type="email" maxlength="254" autocomplete="off"></label><div class="actions"><button class="btn primary" data-add type="button">Lägg till</button></div></details>`,
+      );
+    } else if (s.hasAdmin && s.signedIn) {
+      parts.push(
+        `<div class="hint">Du är inloggad som <strong>${esc(s.email)}</strong>, men det kontot är inte admin. Be en admin lägga till din e-postadress.</div>`,
+      );
+    }
+  }
+  if (!parts.length) {
+    setupEl.innerHTML = "";
+    setupEl.classList.add("hidden");
+    return;
+  }
+  setupEl.innerHTML = parts.join("");
+  setupEl.classList.remove("hidden");
+}
+async function loadSetup() {
+  try {
+    const s = await api("/admin/api/setup");
+    renderSetup(s);
+    return s;
+  } catch (err) {
+    setupEl.innerHTML = `<div class="hint">${esc(err.message || "Adminstatus kunde inte läsas.")}</div>`;
+    setupEl.classList.remove("hidden");
+    return null;
+  }
+}
+async function changeSetup(body) {
+  try {
+    await api("/admin/api/setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const s = await loadSetup();
+    // Only a claim gives access to the queue and terms; add and remove leave unsaved edits alone.
+    if (body.action === "claim" && s?.isAdmin) await loadAll();
+  } catch (err) {
+    statusEl.textContent = err.message || String(err);
+  }
+}
+setupEl.addEventListener("click", (e) => {
+  if (e.target.closest("[data-claim]")) changeSetup({ action: "claim" });
+  const remove = e.target.closest("[data-remove]");
+  if (remove) changeSetup({ action: "remove", email: remove.dataset.remove });
+  if (e.target.closest("[data-add]")) changeSetup({ action: "add", email: setupEl.querySelector("#new-admin").value });
+});
 async function loadAll() {
   statusEl.textContent = "Laddar…";
   try {
@@ -128,7 +204,12 @@ document.querySelectorAll("[data-tab]").forEach((b) =>
     termsView.classList.toggle("hidden", b.dataset.tab !== "terms");
   }),
 );
-document.querySelector("#load").addEventListener("click", loadAll);
+const refresh = () => Promise.all([loadSetup(), loadAll()]);
+document.querySelector("#load").addEventListener("click", refresh);
 tokenEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") loadAll();
+  if (e.key === "Enter") refresh();
+});
+// Someone who came through Access may already be an admin: show the wizard if there is none, and the queue if there is.
+loadSetup().then((s) => {
+  if (s?.isAdmin) loadAll();
 });

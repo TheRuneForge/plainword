@@ -178,6 +178,19 @@ test("a repository below the temp directory may only render into its generated d
   }
 });
 
+test("a repository may render into its generated directory itself, also when that does not exist yet", () => {
+  const repo = scaffoldRepo();
+  try {
+    // Like the real .gitignore: "build/" only matches a directory.
+    writeFileSync(join(repo, ".gitignore"), "node_modules\nbuild/\n");
+    const result = renderIn(repo, join(repo, "build"));
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(join(repo, "build", "src", "a.txt")), true);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test("refuses an overlay that is the repository or lies inside or around the output", () => {
   const repo = scaffoldRepo();
   const out = join(repo, "build", "site");
