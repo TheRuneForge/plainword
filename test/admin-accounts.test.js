@@ -240,31 +240,44 @@ test("an account that was added is reported as added even if the next read fails
 });
 
 test("a change whose result cannot be read afterwards answers 503, not 401", async () => {
-  for (const action of ["add", "remove"]) {
-    const token = "t".repeat(40);
-    const e = env({ ADMIN_TOKEN: token });
-    await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
-    failing(e, STATE_QUERY);
-    // Adding an account that already exists, and removing the last one, both change nothing and need the read.
-    const res = await post(e, SETUP, { action, email: "admin@example.com" }, { authorization: `Bearer ${token}` });
-    assert.notEqual(res.status, 401, action);
-    assert.equal(res.status, 503, action);
-  }
+  const token = "t".repeat(40);
+  const e = env({ ADMIN_TOKEN: token });
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  failing(e, STATE_QUERY);
+  // Removing the last one changes nothing and needs the read to tell why.
+  const res = await post(e, SETUP, { action: "remove", email: "admin@example.com" }, { authorization: `Bearer ${token}` });
+  assert.notEqual(res.status, 401);
+  assert.equal(res.status, 503);
 });
 
-test("an add that wrote nothing is not reported as done, even if the caller is back by the time it is checked", async () => {
+test("adding an account that exists is 200 from the write itself, even if reads fail", async () => {
+  const token = "t".repeat(40);
+  const e = env({ ADMIN_TOKEN: token });
+  await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
+  failing(e, STATE_QUERY);
+  const res = await post(e, SETUP, { action: "add", email: "admin@example.com" }, { authorization: `Bearer ${token}` });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, email: "admin@example.com", added: false });
+});
+
+test("an add by a caller who was not an admin when the write ran is 401, even if the target exists and the caller is back afterwards", async () => {
   const e = env();
   await post(e, SETUP, { action: "claim" }, await as("admin@example.com"));
   await post(e, SETUP, { action: "add", email: "second@example.com" }, await as("admin@example.com"));
   const real = e.DB.prepare;
+  let removed = false;
   e.DB.prepare = (sql) => {
-    if (/^INSERT OR IGNORE INTO admin_accounts/.test(sql)) e.DB.raw.prepare("DELETE FROM admin_accounts WHERE email = 'second@example.com'").run();
-    if (STATE_QUERY.test(sql)) e.DB.raw.prepare("INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) VALUES ('second@example.com', 'x', 'x')").run();
+    if (/^INSERT OR IGNORE INTO admin_accounts/.test(sql)) {
+      e.DB.raw.prepare("DELETE FROM admin_accounts WHERE email = 'second@example.com'").run();
+      removed = true;
+    } else if (removed && /^SELECT/.test(sql)) {
+      // Any read after the write would see the caller restored.
+      e.DB.raw.prepare("INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) VALUES ('second@example.com', 'x', 'x')").run();
+    }
     return real(sql);
   };
-  const res = await post(e, SETUP, { action: "add", email: "late@example.com" }, await as("second@example.com"));
-  assert.equal(res.status, 409);
-  assert.equal(e.DB.raw.prepare("SELECT 1 FROM admin_accounts WHERE email = 'late@example.com'").get(), undefined);
+  const res = await post(e, SETUP, { action: "add", email: "admin@example.com" }, await as("second@example.com"));
+  assert.equal(res.status, 401);
 });
 
 test("an admin list that cannot be read gives 503 in the wizard status", async () => {

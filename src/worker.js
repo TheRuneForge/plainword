@@ -642,21 +642,21 @@ async function handleSetupChange(request, env) {
     return { callerFound: caller.email === null || Boolean(row?.callerFound), targetFound: Boolean(row?.targetFound) };
   };
   if (action === "add") {
-    const result = await env.DB.prepare(
-      `INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) SELECT ?, ?, ? WHERE ${stillAdmin}`,
-    )
-      .bind(email, now, caller.email ?? "token", ...callerArgs)
-      .run();
-    if (result.meta.changes) return json({ ok: true, email, added: true });
-    let state;
+    // One transaction answers all three cases from what the statements did: the insert says the
+    // account was added; the touch says it already existed and the caller was still an admin at that
+    // moment; neither says the caller was not an admin when the write ran. No later read is involved.
+    let results;
     try {
-      state = await stateAfter();
+      results = await env.DB.batch([
+        env.DB.prepare(`INSERT OR IGNORE INTO admin_accounts (email, created_at, created_by) SELECT ?, ?, ? WHERE ${stillAdmin}`).bind(email, now, caller.email ?? "token", ...callerArgs),
+        env.DB.prepare(`UPDATE admin_accounts SET email = email WHERE email = ? AND ${stillAdmin}`).bind(email, ...callerArgs),
+      ]);
     } catch {
       return unreadable();
     }
-    if (!state.callerFound) return json({ error: "Unauthorized" }, { status: 401 });
-    if (state.targetFound) return json({ ok: true, email, added: false });
-    return json({ error: "Kontot lades inte till. Försök igen." }, { status: 409 });
+    if (results[0].meta.changes) return json({ ok: true, email, added: true });
+    if (results[1].meta.changes) return json({ ok: true, email, added: false });
+    return json({ error: "Unauthorized" }, { status: 401 });
   }
   if (email === caller.email) return json({ error: "Du kan inte ta bort ditt eget adminkonto." }, { status: 409 });
   // The last admin cannot be removed: with none left, anyone who gets through Access could claim the first.
