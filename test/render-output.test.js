@@ -385,7 +385,9 @@ test("a plain ASCII alias host, including a single-label name, is rendered uncha
       const out = join(dir, alias);
       const result = renderWithAlias(out, alias);
       assert.equal(result.status, 0, result.stderr);
-      assert.match(readFileSync(join(out, "wrangler.jsonc"), "utf8"), new RegExp(`"pattern": "${alias}"`));
+      // A plain string check: the host name is data here, not a pattern.
+      const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+      assert.equal(config.includes(`"pattern": "${alias}"`), true, `${alias} should be rendered unchanged`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
