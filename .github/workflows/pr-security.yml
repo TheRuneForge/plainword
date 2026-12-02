@@ -6,7 +6,6 @@ name: Pull request security scanning
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited]
 
 permissions:
   actions: read
@@ -58,7 +57,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Summarize semgrep findings when SARIF upload is unavailable
-        if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' && (steps.semgrep_scan.outcome == 'failure' || steps.semgrep_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true)) }}
+        if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' && (steps.semgrep_scan.outcome == 'failure' || steps.semgrep_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]'))) }}
         env:
           SARIF_FILE: semgrep.sarif
         run: |
@@ -113,7 +112,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Summarize trivy-filesystem findings when SARIF upload is unavailable
-        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' && (steps.trivy_scan.outcome == 'failure' || steps.trivy_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true)) }}
+        if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' && (steps.trivy_scan.outcome == 'failure' || steps.trivy_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]'))) }}
         env:
           SARIF_FILE: trivy.sarif
         run: |
@@ -203,7 +202,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Summarize license findings when SARIF upload is unavailable
-        if: ${{ !cancelled() && hashFiles('trivy-license.sarif') != '' && (steps.trivy_license_scan.outcome == 'failure' || steps.trivy_license_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true)) }}
+        if: ${{ !cancelled() && hashFiles('trivy-license.sarif') != '' && (steps.trivy_license_scan.outcome == 'failure' || steps.trivy_license_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && (github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]'))) }}
         env:
           SARIF_FILE: trivy-license.sarif
         run: |

@@ -5,11 +5,9 @@ name: Pull request CI
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: pr-ci-${{ github.ref }}
