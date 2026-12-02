@@ -3,20 +3,25 @@
 // recording runner; the renderer (tools/render.mjs) is the real one.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SetupError, realRun, setup } from "../tools/setup.mjs";
+import { SetupError, checkRenderedBindings, realRun, setup } from "../tools/setup.mjs";
 
 const root = join(import.meta.dirname, "..");
 const TOKEN = "tok_abcdefghijklmnopqrstuvwxyz0123456789";
 const ACCOUNT = "a".repeat(32);
 const UUID = "11111111-2222-3333-4444-555555555555";
 
-function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "" } = {}) {
+function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "", workerBindings, settingsStatus = 200 } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
-  t.after(() => rmSync(outDir, { recursive: true, force: true }));
+  // The Wrangler redirect goes to a directory of its own, never into the working copy.
+  const redirectRoot = mkdtempSync(join(tmpdir(), "setup-redirect-"));
+  t.after(() => {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(redirectRoot, { recursive: true, force: true });
+  });
   const requests = [];
   const calls = [];
   const lines = [];
@@ -38,9 +43,14 @@ function harness(t, { databases = [], env = {}, failCreate, failList, listStatus
     }
     if (path === `/accounts/${ACCOUNT}/d1/database` && init.method === "POST") {
       if (failCreate) return reply(400, null, [{ code: 7502, message: failCreate }]);
-      const created = { uuid: UUID, name: JSON.parse(init.body).name };
+      const name = JSON.parse(init.body).name;
+      // A new database has an ID of its own, never the one of an existing database.
+      const created = { uuid: name.endsWith("-preview") ? PREVIEW_UUID : UUID, name };
       store.push(created);
       return reply(200, created);
+    }
+    if (path === `/accounts/${ACCOUNT}/workers/scripts/plainword/settings` && workerBindings) {
+      return settingsStatus >= 400 ? reply(settingsStatus, null, [{ code: 1, message: "settings failed" }]) : reply(200, { bindings: workerBindings });
     }
     return reply(404, null, [{ code: 7003, message: "no route" }]);
   };
@@ -52,8 +62,8 @@ function harness(t, { databases = [], env = {}, failCreate, failList, listStatus
   };
   const base = { PUBLIC_HOST: "terms.example.com", TURNSTILE_HOSTNAMES: "terms.example.com", SKIP_DOCS: "1", PATH: process.env.PATH };
   const go = (flag, extra = {}) =>
-    setup({ argv: [flag], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...base, ...env, ...extra }, fetch, run, say: (m) => lines.push(m), root, outDir });
-  return { go, requests, calls, lines, outDir, store };
+    setup({ argv: [flag], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...base, ...env, ...extra }, fetch, run, say: (m) => lines.push(m), root, outDir, redirectRoot });
+  return { go, requests, calls, lines, outDir, store, redirectFile: join(redirectRoot, ".wrangler/deploy/config.json") };
 }
 const writes = (h) => h.requests.filter((r) => r.method !== "GET");
 
@@ -129,6 +139,10 @@ test("malformed input is rejected before any request is made", async (t) => {
     [{ PUBLIC_HOST: "bad host/x" }, /PUBLIC_HOST has an unexpected shape/],
     [{ ALIAS_HOST: "-x" }, /ALIAS_HOST/],
     [{ TURNSTILE_HOSTNAMES: 'a.example.com","x":"' }, /TURNSTILE_HOSTNAMES/],
+    [{ ACCESS_TEAM_DOMAIN: "team.example.com" }, /ACCESS_TEAM_DOMAIN/],
+    [{ ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com","x":"' }, /ACCESS_TEAM_DOMAIN/],
+    [{ ACCESS_AUD: "not-hex" }, /ACCESS_AUD/],
+    [{ ACCESS_AUD: 'abc"def' }, /ACCESS_AUD/],
     // The Worker matches the reported host name exactly, so a wildcard would reject every submission.
     [{ TURNSTILE_HOSTNAMES: "*.example.com" }, /TURNSTILE_HOSTNAMES/],
   ];
@@ -310,30 +324,124 @@ test("only the checked, trimmed values are rendered; other settings are passed o
   assert.ok(about.includes('  <a href="https://x.example">x</a>\n'), "RELATED_SITE_HTML is not trimmed");
 });
 
-test("--preview renders the copy and checks the database, but creates nothing and migrates nothing", async (t) => {
-  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+const PREVIEW_UUID = "aaaaaaaa-2222-3333-4444-555555555555";
+
+test("--preview uses a database of its own, never the production one, and migrates only that", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }] });
   await h.go("--preview");
-  assert.deepEqual(writes(h), []);
-  assert.deepEqual(h.calls, [], "no wrangler command, so no migration");
+  assert.deepEqual(writes(h), [], "an existing preview database is reused");
+  assert.equal(h.calls.length, 1, "the migration runs");
   const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
-  assert.match(config, new RegExp(`"database_id": "${UUID}"`));
+  assert.match(config, new RegExp(`"database_id": "${PREVIEW_UUID}"`));
+  assert.match(config, /"database_name": "plainword-preview"/);
+  assert.doesNotMatch(config, new RegExp(UUID));
   assert.match(config, new RegExp(`"account_id": "${ACCOUNT}"`));
   assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/);
-  assert.match(h.lines.join("\n"), /Preview build: .* No database was created and no migration was applied\./);
+  assert.match(h.lines.join("\n"), /Preview build: .* its own database/);
 });
 
-test("--preview stops when the database does not exist yet, and creates nothing", async (t) => {
+test("the previews block names the preview database in a preview build, and no real database in a production build", async (t) => {
+  const preview = harness(t, { databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }] });
+  await preview.go("--preview");
+  const previewConfig = JSON.parse(readFileSync(join(preview.outDir, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[\]}])/g, "$1"));
+  assert.equal(previewConfig.previews.d1_databases[0].database_id, PREVIEW_UUID);
+  assert.equal(previewConfig.previews.vars.TURNSTILE_HOSTNAMES, "terms.example.com");
+  const production = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await production.go("--workers-build", { D1_PREVIEW_DATABASE_ID: UUID });
+  const productionConfig = JSON.parse(readFileSync(join(production.outDir, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[\]}])/g, "$1"));
+  assert.equal(productionConfig.d1_databases[0].database_id, UUID);
+  assert.equal(productionConfig.previews.d1_databases[0].database_id, "00000000-0000-0000-0000-000000000000");
+});
+
+test("a preview copy has no route even when PUBLIC_HOST and ALIAS_HOST are set", async (t) => {
+  for (const flag of ["--preview", "--postinstall"]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go(flag, { PUBLIC_HOST: "terms.example.com", ALIAS_HOST: "www.example.com", WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature" });
+    const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+    assert.doesNotMatch(config, /"pattern"/, flag);
+    assert.doesNotMatch(config, /"pattern"|custom_domain": true/, flag);
+  }
+});
+
+test("a preview refuses a database that is the production database, and changes nothing", async (t) => {
+  const PREVIEW = "plainword-preview";
+  const cases = {
+    "the pinned production ID": { databases: [{ name: PREVIEW, uuid: UUID }], env: { D1_DATABASE_ID: UUID } },
+    "a database the production Worker is bound to, as the API names it (database_id)": {
+      databases: [{ name: PREVIEW, uuid: UUID }],
+      workerBindings: [{ type: "d1", name: "DB", database_id: UUID }],
+    },
+    "a database the production Worker is bound to": {
+      databases: [{ name: PREVIEW, uuid: UUID }],
+      workerBindings: [{ type: "d1", name: "DB", id: UUID.toUpperCase() }],
+    },
+  };
+  for (const [label, options] of Object.entries(cases)) {
+    for (const flag of ["--preview"]) {
+      const h = harness(t, options);
+      await assert.rejects(h.go(flag), /is the production database/, `${label} ${flag}`);
+      assert.deepEqual(writes(h), [], label);
+      assert.equal(h.calls.length, 0, `${label}: no migrations`);
+    }
+  }
+});
+
+test("a preview database that another build created in the meantime is checked too", async (t) => {
   const h = harness(t);
-  await assert.rejects(h.go("--preview"), /never creates one/);
-  assert.deepEqual(writes(h), []);
-  assert.deepEqual(h.calls, []);
-  assert.deepEqual(readdirOrEmpty(h.outDir), []);
+  let lists = 0;
+  const fetchImpl = async (url, init = {}) => {
+    const ok = (result) => ({ ok: true, status: 200, json: async () => ({ success: true, result }) });
+    if (init.method === "POST") return { ok: false, status: 400, json: async () => ({ success: false, errors: [{ code: 7502, message: "exists" }] }) };
+    if (url.includes("/workers/scripts/plainword/settings")) return ok({ bindings: [{ type: "d1", name: "DB", id: PREVIEW_UUID }] });
+    if (url.includes("/d1/database")) {
+      lists++;
+      const name = new URL(url).searchParams.get("name");
+      return ok(lists === 1 || name !== "plainword-preview" ? [] : [{ name: "plainword-preview", uuid: PREVIEW_UUID }]);
+    }
+    return { ok: false, status: 404, json: async () => ({ success: false, errors: [{ code: 7003, message: "no route" }] }) };
+  };
+  const calls = [];
+  await assert.rejects(
+    setup({ argv: ["--preview"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, PUBLIC_HOST: "terms.example.com", SKIP_DOCS: "1", PATH: process.env.PATH }, fetch: fetchImpl, run: (c, a, o) => (c === "node" ? spawnSync(c, a, { ...o, encoding: "utf8" }) : (calls.push(a), { status: 0, stdout: "", stderr: "" })), say() {}, root, outDir: h.outDir }),
+    /is the production database/,
+  );
+  assert.deepEqual(calls, [], "nothing was migrated");
 });
 
-test("--preview with a D1_DATABASE_ID that does not match is refused like the production build", async (t) => {
+test("a preview database that is not a production database is used, also when the production Worker has bindings", async (t) => {
+  const h = harness(t, {
+    databases: [{ name: "plainword", uuid: UUID }, { name: "plainword-preview", uuid: PREVIEW_UUID }],
+    workerBindings: [{ type: "d1", name: "DB", id: UUID }, { type: "kv_namespace", name: "KV", id: PREVIEW_UUID }],
+    env: { D1_DATABASE_ID: UUID },
+  });
+  await h.go("--preview");
+  assert.equal(h.calls.filter((c) => c.args.includes("migrations")).length, 1);
+});
+
+test("a failing settings lookup stops a preview instead of skipping the production check", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword-preview", uuid: PREVIEW_UUID }], workerBindings: [], settingsStatus: 500 });
+  await assert.rejects(h.go("--preview"), /settings/);
+  assert.equal(h.calls.length, 0);
+});
+
+test("--preview creates the preview database when it is missing, even if production was never deployed", async (t) => {
+  const h = harness(t);
+  await h.go("--preview");
+  assert.deepEqual(h.store.map((d) => d.name), ["plainword-preview"]);
+  assert.equal(h.calls.length, 1);
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"database_name": "plainword-preview"/);
+});
+
+test("--preview ignores D1_DATABASE_ID, which pins the production database only", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await assert.rejects(h.go("--preview", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" }), /does not match/);
-  assert.deepEqual(h.calls, []);
+  await h.go("--preview", { D1_DATABASE_ID: "99999999-2222-3333-4444-555555555555" });
+  assert.deepEqual(h.store.map((d) => d.name).sort(), ["plainword", "plainword-preview"]);
+});
+
+test("--preview refuses a database name that leaves no room for the suffix", async (t) => {
+  const h = harness(t);
+  await assert.rejects(h.go("--preview", { D1_DATABASE_NAME: "a".repeat(60) }), /too long/);
+  assert.deepEqual(writes(h), []);
 });
 
 test("the production build refuses a branch other than main before anything is requested", async (t) => {
@@ -359,11 +467,22 @@ test("--preview works on any branch, and checks the settings like a build", asyn
   for (const branch of ["feature/x", "main", ""]) {
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
     await h.go("--preview", { WORKERS_CI: "1", WORKERS_CI_BRANCH: branch });
-    assert.deepEqual(h.calls, [], `${JSON.stringify(branch)}: no migration`);
-    assert.match(h.lines.join("\n"), /only checks that it exists/);
-    assert.doesNotMatch(h.lines.join("\n"), /reusing/);
+    assert.equal(h.calls.length, 1, `${JSON.stringify(branch)}: the preview database is migrated`);
+    assert.match(h.lines.join("\n"), /Created D1 database "plainword-preview"/);
   }
-  await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
+  await assert.rejects(harness(t).go("--preview", { PUBLIC_HOST: "bad host" }), /PUBLIC_HOST has an unexpected shape/);
+});
+
+test("a preview build needs no build variables: without a host name the Worker is rendered without a route", async (t) => {
+  for (const flag of ["--preview", "--postinstall"]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }], env: { PUBLIC_HOST: "", TURNSTILE_HOSTNAMES: "" } });
+    await h.go(flag, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
+    const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+    assert.doesNotMatch(config, /"pattern"/, flag);
+    assert.doesNotMatch(config, /__[A-Z][A-Z0-9_]*__/, flag);
+    assert.match(config, /"database_name": "plainword-preview"/);
+  }
+  await assert.rejects(harness(t).go("--workers-build", { PUBLIC_HOST: "" }), /PUBLIC_HOST is missing/);
 });
 
 test("the production build runs on main, and outside Workers Builds without a branch name", async (t) => {
@@ -374,8 +493,36 @@ test("the production build runs on main, and outside Workers Builds without a br
   }
 });
 
+test("--postinstall on a branch other than main prepares the preview, and points wrangler at the copy", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  const file = h.redirectFile;
+  await h.go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x" });
+  assert.deepEqual(h.store.map((d) => d.name).sort(), ["plainword", "plainword-preview"]);
+  assert.equal(h.calls.length, 1, "the preview database is migrated");
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"database_name": "plainword-preview"/);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { configPath: "../../build/wrangler.jsonc" });
+});
+
+test("--postinstall does nothing outside Workers Builds, on main, and when the branch is unknown", async (t) => {
+  for (const extra of [{}, { WORKERS_CI_BRANCH: "feature/x" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" }, { WORKERS_CI: "1" }, { WORKERS_CI: "1", WORKERS_CI_BRANCH: " " }]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await h.go("--postinstall", extra);
+    const file = h.redirectFile;
+    assert.deepEqual(h.requests, [], JSON.stringify(extra));
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(readdirOrEmpty(h.outDir), []);
+    assert.equal(existsSync(file), false);
+  }
+});
+
+test("npm install runs --postinstall only inside Workers Builds, and does not need tools/ to exist otherwise", () => {
+  const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.match(scripts.postinstall, /^node -e "if\(process\.env\.WORKERS_CI\)/);
+  assert.match(scripts.postinstall, /tools\/setup\.mjs.*--postinstall/);
+});
+
 test("exactly one of --workers-build, --preview and --check is accepted", async (t) => {
-  for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], []]) {
+  for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], ["--postinstall", "--preview"], []]) {
     await assert.rejects(setup({ argv, env: {} }), /exactly one/);
   }
 });
@@ -383,7 +530,51 @@ test("exactly one of --workers-build, --preview and --check is accepted", async 
 test("the README gives the preview command that this script is built for, in both languages", () => {
   for (const file of ["README.md", "docs/sv/README.md"]) {
     const doc = readFileSync(join(root, file), "utf8");
-    assert.ok(doc.includes("node tools/setup.mjs --preview && cd build && npx wrangler versions upload"), file);
+    assert.ok(doc.includes("node tools/setup.mjs --preview && npx wrangler preview --config build/wrangler.jsonc"), file);
     assert.doesNotMatch(doc, /turn off Enable Preview Builds|stäng av Enable Preview Builds/, file);
+  }
+});
+
+test("the Access team domain and audience reach the rendered config, and an unset pair stays empty", async (t) => {
+  const aud = "0123456789abcdef".repeat(4);
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", ACCESS_AUD: aud });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(config, /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+  assert.match(config, new RegExp(`"ACCESS_AUD": "${aud}"`));
+  const none = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await none.go("--workers-build");
+  assert.match(readFileSync(join(none.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_AUD": ""/);
+});
+
+test("the Access team domain is lower-cased before it is checked and rendered", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "MyTeam.CloudflareAccess.com", ACCESS_AUD: "0123456789abcdef".repeat(4) });
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+});
+
+test("a rendered config that binds another database than the resolved one is refused", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "setup-bind-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ZERO = "00000000-0000-0000-0000-000000000000";
+  const OTHER = "99999999-8888-7777-6666-555555555555";
+  const render = (...ids) => writeFileSync(join(dir, "wrangler.jsonc"), `{ "d1_databases": [${ids.map((id) => `{ "binding": "DB", "database_id": "${id}" }`).join(",")}] }`);
+  const db = { uuid: UUID };
+  render(UUID, ZERO);
+  checkRenderedBindings(dir, db); // the resolved database and the placeholder are fine
+  render(UUID.toUpperCase());
+  checkRenderedBindings(dir, db);
+  for (const ids of [[OTHER], [UUID, OTHER], [OTHER, UUID], [ZERO], []]) {
+    render(...ids);
+    assert.throws(() => checkRenderedBindings(dir, db), /binds a database other than/, ids.join());
+  }
+});
+
+test("ACCESS_FIRST_ADMIN reaches the rendered config in lower case, and a bad value is refused", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_FIRST_ADMIN: "Boss@Example.com" });
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_FIRST_ADMIN": "boss@example\.com"/);
+  for (const bad of ['a"b@example.com', "a b@example.com", "nobody", "a@b"]) {
+    await assert.rejects(harness(t).go("--workers-build", { ACCESS_FIRST_ADMIN: bad }), /ACCESS_FIRST_ADMIN/, bad);
   }
 });

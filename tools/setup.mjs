@@ -3,12 +3,14 @@
 // command (see "Cloudflare Workers Builds" in README.md):
 //
 //   node tools/setup.mjs --workers-build && cd build && npx wrangler deploy
-//   node tools/setup.mjs --preview && cd build && npx wrangler versions upload
+//   node tools/setup.mjs --preview && npx wrangler preview --config build/wrangler.jsonc
 //   node tools/setup.mjs --check            only look, change nothing
+//   node tools/setup.mjs --postinstall      run by npm after the build command; prepares branch builds
 //
 // The first line is the Deploy command, for the production branch. The second is the command for
-// builds of other branches (preview builds): it renders the same copy and checks that the database
-// exists, but never creates a database and never applies a migration. --workers-build refuses to run
+// builds of other branches (preview builds): it renders the same copy, without routes, against a database of its own,
+// "<D1_DATABASE_NAME>-preview" (created if missing, migrated), and never touches the production
+// database. --workers-build refuses to run
 // when Workers Builds says the branch is not main (or does not say), so a preview build run with the
 // production command stops before it touches anything. The guard is a safety net against a wrong
 // command, not a barrier against a branch whose own copy of this script has been changed: a branch
@@ -26,7 +28,7 @@
 // The build token arrives as CLOUDFLARE_API_TOKEN. It is only sent to the
 // Cloudflare API and to wrangler through the environment, and is never printed.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -59,12 +61,18 @@ const lastLines = (text, count = 12) => text.trim().split("\n").slice(-count).jo
 // Settings that end up inside quoted strings of wrangler.jsonc, JavaScript or an
 // HTML attribute may not hold a quote, a backslash, a newline or any other
 // control character. The checked values, trimmed, are what the renderer gets.
+const PREVIEW_SUFFIX = "-preview";
 const SAFE = {
   PUBLIC_HOST: HOST,
   ALIAS_HOST: ALIAS,
   // Exact host names: the Worker compares them with the host name Turnstile reports, so no wildcards.
   TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.-]+(, ?[A-Za-z0-9.-]+)*$/,
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
+  // The Access team domain and the application's audience tag; the Worker checks every token against them.
+  ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
+  ACCESS_AUD: /^[a-f0-9]{16,128}$/,
+  // The one person who may create the first admin account (the Worker compares it in lower case).
+  ACCESS_FIRST_ADMIN: /^[^\s@"'\\<>]+@[^\s@"'\\<>]+\.[^\s@"'\\<>]+$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
   THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,
 };
@@ -72,7 +80,8 @@ function checkSettings(get, build) {
   if (build && !get("PUBLIC_HOST")) throw new SetupError("PUBLIC_HOST is missing. Add it as a build variable under Settings → Builds.");
   const checked = new Map();
   for (const [name, pattern] of Object.entries(SAFE)) {
-    const value = get(name);
+    // Host names are not case sensitive, and the Worker compares the team domain in lower case.
+    const value = name === "ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
     checked.set(name, value);
   }
@@ -174,6 +183,26 @@ function checkPin(database, pinned, dbName) {
   }
 }
 
+// A preview must never migrate or use the production database, however the name came about (for
+// example a production database that was once named "<name>-preview"). It is refused when it is the
+// pinned production ID, the database of the production name, or a database the production Worker is
+// bound to. Nothing has been changed when this runs.
+async function refuseProductionDatabase(api, account, preview, config, dbName) {
+  const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+  const production = await findDatabase(api, account, config.dbName);
+  let bound = [];
+  try {
+    const settings = await api("GET", `/accounts/${account}/workers/scripts/${WORKER}/settings`);
+    bound = Array.isArray(settings?.bindings) ? settings.bindings.filter((b) => b?.type === "d1").map((b) => b.database_id ?? b.id) : [];
+  } catch (error) {
+    // A Worker that was never deployed has no settings, and so no database to protect.
+    if (!/HTTP 404/.test(String(error?.message))) throw error;
+  }
+  if (same(preview.uuid, config.pinned) || same(preview.uuid, production?.uuid) || bound.some((id) => same(id, preview.uuid))) {
+    throw new SetupError(`The preview database "${dbName}" is the production database. Use another D1_DATABASE_NAME; nothing was changed.`);
+  }
+}
+
 async function createDatabase(api, account, dbName) {
   try {
     return requireId(await api("POST", `/accounts/${account}/d1/database`, { name: dbName }));
@@ -198,6 +227,18 @@ function pinAccount(outDir, account) {
   writeFileSync(file, text.replace(marker, `${marker}\n  "account_id": "${account}",`));
 }
 
+// The migration and the preview runtime read the database from the rendered copy, so the copy is checked,
+// not only the database that was looked up: every database_id in it must be the resolved database or the
+// all-zero placeholder, never a literal some branch left in the template (which could be production).
+export function checkRenderedBindings(outDir, database) {
+  const text = readFileSync(join(outDir, "wrangler.jsonc"), "utf8");
+  const ids = [...text.matchAll(/"database_id"\s*:\s*"([^"]*)"/g)].map((m) => m[1].toLowerCase());
+  const allowed = new Set([database.uuid.toLowerCase(), "00000000-0000-0000-0000-000000000000"]);
+  if (!ids.includes(database.uuid.toLowerCase()) || ids.some((id) => !allowed.has(id))) {
+    throw new SetupError("The rendered wrangler.jsonc binds a database other than the one setup resolved. Nothing was migrated.");
+  }
+}
+
 // The documentation under /docs is a bonus: it needs python3 with venv.
 function buildDocs({ run, say, root, outDir, env }) {
   const path = env.PATH ?? "";
@@ -219,16 +260,23 @@ export async function setup({
   say = console.log,
   root = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
   outDir = join(root, "build"),
+  redirectRoot = root, // where .wrangler/deploy/config.json is written; the tests give it a directory of its own
 } = {}) {
   const check = argv.includes("--check");
   const build = argv.includes("--workers-build");
-  const preview = argv.includes("--preview");
-  if ([check, build, preview].filter(Boolean).length !== 1) throw new SetupError("Use exactly one of --workers-build, --preview or --check.");
+  const previewFlag = argv.includes("--preview");
+  const postinstall = argv.includes("--postinstall");
+  if ([check, build, previewFlag, postinstall].filter(Boolean).length !== 1) throw new SetupError("Use exactly one of --workers-build, --preview, --postinstall or --check.");
   // Workers Builds names the branch it builds. Production resources are only created and migrated for main.
   // Outside Workers Builds (WORKERS_CI is not set) there is no branch to check. Inside it, a build whose
   // branch is unknown is refused as well, so the guard does not depend on one variable being present.
   const branch = (env.WORKERS_CI_BRANCH ?? "").trim();
   const inWorkersBuilds = (env.WORKERS_CI ?? "").trim() !== "";
+  // npm runs --postinstall after "npm install", the build command. It does nothing except in a Workers
+  // Builds build of a branch other than main: there it prepares the preview, so the default deploy
+  // command for such branches (wrangler preview) finds the rendered copy without any setting.
+  if (postinstall && (!inWorkersBuilds || !branch || branch === PRODUCTION_BRANCH)) return;
+  const preview = previewFlag || postinstall;
   if (build && ((inWorkersBuilds && !branch) || (branch && branch !== PRODUCTION_BRANCH))) {
     throw new SetupError(
       branch
@@ -236,7 +284,13 @@ export async function setup({
         : `Workers Builds did not say which branch this build is for (WORKERS_CI_BRANCH), so it is not treated as ${PRODUCTION_BRANCH}. Nothing was changed.`,
     );
   }
-  const { checked, token, account: givenAccount, dbName, pinned, skipDocs } = readConfig(env, build || preview);
+  const config = readConfig(env, build);
+  const { checked, token, account: givenAccount, skipDocs } = config;
+  // A preview has a database of its own, so it never touches the data of the production Worker and does
+  // not depend on main having been deployed. D1_DATABASE_ID pins the production database only.
+  const dbName = preview ? `${config.dbName}${PREVIEW_SUFFIX}` : config.dbName;
+  const pinned = preview ? "" : config.pinned;
+  if (dbName.length > 63) throw new SetupError(`D1_DATABASE_NAME is too long for a preview database name ("${dbName}").`);
   const api = makeApi(fetchImpl, token);
 
   const account = await findAccount(api, givenAccount);
@@ -245,40 +299,37 @@ export async function setup({
 
   const found = await findDatabase(api, account, dbName);
   checkPin(found, pinned, dbName);
+  if (preview && found) await refuseProductionDatabase(api, account, found, config, dbName);
   if (check) {
     say(`Would ${found ? "reuse" : "create"} D1 database "${dbName}".`);
     say("Nothing was changed.");
     return;
   }
-  if (preview && !found) {
-    throw new SetupError(`No D1 database named "${dbName}" exists, and a preview build never creates one. Deploy ${PRODUCTION_BRANCH} first.`);
-  }
   const database = found ? requireId(found) : await createDatabase(api, account, dbName);
-  say(
-    preview
-      ? `Found D1 database "${dbName}"; a preview build only checks that it exists.`
-      : found
-        ? `D1 database "${dbName}" exists; reusing it.`
-        : `Created D1 database "${dbName}".`,
-  );
+  // Also a database that another build created a moment ago (createDatabase reuses it) is checked,
+  // before anything is migrated.
+  if (preview && !found) await refuseProductionDatabase(api, account, database, config, dbName);
+  say(found ? `D1 database "${dbName}" exists; reusing it.` : `Created D1 database "${dbName}".`);
 
   // Render a copy with the build variables. The renderer only gets the
   // declared settings, never the token.
   const renderEnv = new Map([["PATH", env.PATH ?? ""]]);
   for (const name of declaredNames(root)) renderEnv.set(name, env[name] ?? "");
   for (const [name, value] of checked) renderEnv.set(name, value);
+  // A preview copy never gets a custom-domain route: a stray `wrangler deploy` of it must not take
+  // over the production host. render.mjs drops a route whose host is empty.
+  if (preview) { renderEnv.set("PUBLIC_HOST", ""); renderEnv.set("ALIAS_HOST", ""); }
   renderEnv.set("D1_DATABASE_NAME", dbName);
   renderEnv.set("D1_DATABASE_ID", database.uuid);
+  // wrangler preview reads its database from the previews block. Only a preview build puts a real
+  // database there; any other build leaves an all-zero ID, so the block never names production.
+  renderEnv.set("D1_PREVIEW_DATABASE_ID", preview ? database.uuid : "00000000-0000-0000-0000-000000000000");
   const rendered = run("node", [join(root, "tools/render.mjs"), "-", outDir], { cwd: root, env: Object.fromEntries(renderEnv) });
   if (rendered.status !== 0) throw new SetupError(`render failed:\n${rendered.stderr.trim()}`);
   pinAccount(outDir, account);
+  checkRenderedBindings(outDir, database);
   say("Rendered the Worker into build/.");
   if (!skipDocs) buildDocs({ run, say, root, outDir, env });
-  if (preview) {
-    say("Preview build: rendered into build/. No database was created and no migration was applied.");
-    return;
-  }
-
   // Migrations run against the database resolved above and nothing else: the
   // rendered config in outDir names exactly that database.
   const wranglerEnv = { ...env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account, CI: "1" };
@@ -287,7 +338,13 @@ export async function setup({
     const output = redact(`${migrated.stdout}\n${migrated.stderr}`, token);
     throw new SetupError(`wrangler d1 migrations apply failed:\n${lastLines(output)}`);
   }
-  say("Migrations applied. The deploy command now uploads the Worker from build/.");
+  say("Migrations applied.");
+  if (postinstall) {
+    // wrangler follows this redirect from the repo root, for "preview" as well as "deploy".
+    mkdirSync(join(redirectRoot, ".wrangler/deploy"), { recursive: true });
+    writeFileSync(join(redirectRoot, ".wrangler/deploy/config.json"), `${JSON.stringify({ configPath: "../../build/wrangler.jsonc" })}\n`);
+  }
+  say(preview ? "Preview build: the Worker is rendered into build/ and uses its own database." : "The deploy command now uploads the Worker from build/.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

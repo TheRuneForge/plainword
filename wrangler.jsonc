@@ -32,6 +32,23 @@
     }
   ],
   "vars": {
-    "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__"
+    "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
+    "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
+    "ACCESS_AUD": "__ACCESS_AUD__",
+    "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
+  },
+  "previews": {
+    "vars": {
+      "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
+      "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
+      "ACCESS_AUD": "__ACCESS_AUD__",
+      "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "__D1_PREVIEW_DATABASE_ID__"
+      }
+    ]
   }
 }
