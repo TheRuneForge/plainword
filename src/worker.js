@@ -1,5 +1,5 @@
 // plainword Worker: statiska assets + publika termer + granskningsflöde.
-import { accessConfigured, accessIdentity } from "./access.js";
+import { accessConfigured, accessIdentity, cleanEmail } from "./access.js";
 const CANONICAL_HOST = "__PUBLIC_HOST__";
 const CANONICAL_ALIAS_HOST = "__ALIAS_HOST__";
 // URL.hostname is always ASCII (punycode), so compare against the alias in the
@@ -229,13 +229,6 @@ function checkAdminAuth(request, env) {
   const match = (request.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i);
   return !!match && timingSafeEqual(match[1], env.ADMIN_TOKEN);
 }
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function cleanEmail(value) {
-  if (typeof value !== "string") return null;
-  const email = value.trim().toLowerCase();
-  return email.length <= 254 && EMAIL.test(email) ? email : null;
-}
-
 async function isAdminAccount(env, email) {
   try {
     return Boolean(await env.DB.prepare(`SELECT 1 AS found FROM admin_accounts WHERE email = ?`).bind(email).first());

@@ -10,6 +10,15 @@ const KEYS_REFETCH_MS = 60 * 1000; // between two fetches because of an unknown 
 const KEYS_RETRY_MS = 30 * 1000; // after a fetch that failed
 const KEYS_MAX_STALE_MS = 6 * 60 * 60 * 1000; // keys that cannot be renewed are dropped this long after they expire
 const LEEWAY_S = 60;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// The one rule for an admin e-mail address, shared by the token check and the account API, so an
+// address that can sign in can also be added and removed.
+export function cleanEmail(value) {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : null;
+}
 // team domain -> { keys: Map(kid -> CryptoKey), expiresAt, nextFetchAt, pending: Promise }
 const keyCache = new Map();
 
@@ -106,8 +115,8 @@ export async function accessIdentity(request, env, { now = Date.now(), fetchImpl
     if (claims.iss !== `https://${team}`) return null;
     if (typeof claims.exp !== "number" || claims.exp + LEEWAY_S < seconds) return null;
     if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf - LEEWAY_S > seconds)) return null;
-    if (typeof claims.email !== "string" || !claims.email.includes("@")) return null;
-    return { email: claims.email.trim().toLowerCase() };
+    const email = cleanEmail(claims.email);
+    return email ? { email } : null;
   } catch {
     return null;
   }
