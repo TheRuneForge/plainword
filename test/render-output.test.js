@@ -397,7 +397,12 @@ test("an alias host that is not a plain host name stops the render before anythi
   try {
     // domainToASCII alone would accept most of these by dropping the part it does not understand.
     const tooLong = `${"ä".repeat(60)}.`.repeat(4) + "com";
-    const bad = ["xn--a.example.com", "alias.example.com/x", "tjänst.example.com?x", "alias.example.com#x", "alias.example.com\n", "alias.example.com:8080", "a b.example.com", "user@alias.example.com", tooLong];
+    const bad = ["xn--a.example.com", "alias.example.com/x", "tjänst.example.com?x", "alias.example.com#x", "alias.example.com\n", "alias.example.com:8080", "a b.example.com", "user@alias.example.com", tooLong,
+      // Characters that would break out of the JSON and JavaScript strings the value is written into.
+      'x"y.example.com', "x'y.example.com", "x`y.example.com", "x%22.example.com", "x%41.example.com", "x\uFF02y.example.com",
+      "a{b}.example.com", "a;b.example.com", 'x"+(globalThis.PWN=1)+".example.com', "a_b.example.com",
+      // Empty labels and a trailing dot, which the Worker never compares equal to.
+      "a..example.com", "alias.example.com.", ".example.com"];
     for (const [index, alias] of bad.entries()) {
       const out = join(dir, `bad-${index}`);
       const result = renderWithAlias(out, alias);
