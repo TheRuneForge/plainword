@@ -301,7 +301,7 @@ test("line breaks and quotes in settings are rejected before anything is created
 
 test("an alias host written with å, ä or ö is accepted, as the Worker and the production check expect", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-5qa.example.com" });
+  await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-hra.example.com" });
   // Cloudflare stores the domain as punycode, so the route is written that way: a route with å, ä or ö
   // never equals the stored one and wrangler would try to create the record again.
   const rendered = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
@@ -309,6 +309,8 @@ test("an alias host written with å, ä or ö is accepted, as the Worker and the
   assert.doesNotMatch(rendered, /tjänst/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj\u00e4nst.example.com/x" }), /ALIAS_HOST/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj$nst.example.com" }), /ALIAS_HOST/);
+  // Passes the shape check but is not a valid IDNA name, so the conversion returns an empty string.
+  await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "xn--a.example.com" }), /ALIAS_HOST is not a valid host name/);
 });
 
 test("only the checked, trimmed values are rendered; other settings are passed on untouched", async (t) => {
