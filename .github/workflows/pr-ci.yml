@@ -1,0 +1,47 @@
+name: Pull request CI
+
+# The ruleset requires the same checks on the pull request head, and ci.yml only runs in the
+# merge queue. This is a copy of ci.yml that runs on pull requests; keep the job names equal.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      code-quality: write
+    steps:
+      # Check out the pull request head, not the merge commit, so the coverage line numbers
+      # match the commit the report is recorded against.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends --allow-downgrades \
+            'nodejs=22.22.*' \
+            'npm=9.2.*'
+          echo /usr/bin >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: npm run test:coverage
+      # The upload is skipped for forks and Dependabot, which get a read-only token.
+      - name: Upload coverage report
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
+        with:
+          file: coverage/cobertura-coverage.xml
+          language: JavaScript
+          label: code-coverage/c8
+      - run: sh tools/deploy.sh cloudflare.example.env --dry-run
+      - run: node tools/check-addresses.mjs
