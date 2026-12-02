@@ -36,7 +36,7 @@ import {
 } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { domainToASCII, fileURLToPath } from "node:url";
 
 const [valuesFile, outArg, overlayArg] = process.argv.slice(2);
 if (!valuesFile || !outArg) {
@@ -94,6 +94,20 @@ if (missing.length) {
     `${valuesFile === "-" ? "the environment" : valuesFile} is missing: ${missing.join(", ")}`,
   );
   process.exit(1);
+}
+
+// Cloudflare stores a custom domain in its ASCII (punycode) form. A route written with å, ä or ö never
+// equals the stored one, so wrangler would try to create the record again. Every way of deploying
+// renders here (tools/deploy.sh, Workers Builds through tools/setup.mjs), so the conversion lives here.
+// It is checked before anything is created or emptied.
+const alias = values.get("ALIAS_HOST");
+if (alias) {
+  const ascii = domainToASCII(alias);
+  if (!ascii) {
+    console.error("ALIAS_HOST is not a valid host name.");
+    process.exit(1);
+  }
+  values.set("ALIAS_HOST", ascii);
 }
 
 // Paths from the command line are only used after they have been resolved and

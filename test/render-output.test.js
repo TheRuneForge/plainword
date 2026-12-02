@@ -348,3 +348,49 @@ test("a values file in the temp directory that is a link to a file outside every
     assert.equal(existsSync(out), false);
   });
 });
+
+// Both deployment paths render here: tools/deploy.sh goes straight to the renderer, without tools/setup.mjs.
+const renderWithAlias = (out, alias) =>
+  spawnSync("node", ["tools/render.mjs", "-", out], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      ...Object.fromEntries(
+        [...readFileSync(join(root, "cloudflare.example.env"), "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm)].map((m) => [m[1], m[2]]),
+      ),
+      PUBLIC_HOST: "words.example.net",
+      ALIAS_HOST: alias,
+    },
+  });
+
+test("renders an alias host written with å, ä or ö as punycode, as Cloudflare stores it", () => {
+  const dir = tempDir();
+  try {
+    const out = join(dir, "site");
+    const result = renderWithAlias(out, "Tjänst.example.com");
+    assert.equal(result.status, 0, result.stderr);
+    const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+    assert.match(config, /"pattern": "xn--tjnst-hra\.example\.com"/);
+    assert.doesNotMatch(config, /tjänst/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an ASCII alias host is rendered unchanged, and an alias host that cannot be converted stops the render before anything is written", () => {
+  const dir = tempDir();
+  try {
+    const plain = join(dir, "plain");
+    const ok = renderWithAlias(plain, "alias.example.com");
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(readFileSync(join(plain, "wrangler.jsonc"), "utf8"), /"pattern": "alias\.example\.com"/);
+    const bad = join(dir, "bad");
+    const result = renderWithAlias(bad, "xn--a.example.com");
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ALIAS_HOST is not a valid host name/);
+    assert.equal(existsSync(bad), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
