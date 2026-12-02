@@ -603,10 +603,15 @@ async function handleSetupChange(request, env) {
     if (!accessConfigured(env)) return json({ error: "Cloudflare Access är inte konfigurerat." }, { status: 409 });
     const identity = await accessIdentity(request, env);
     if (!identity) return json({ error: "Logga in via Cloudflare Access först." }, { status: 403 });
-    // With ACCESS_FIRST_ADMIN set, only that address may create the first account.
-    const first = cleanEmail(env.ACCESS_FIRST_ADMIN);
-    if (String(env.ACCESS_FIRST_ADMIN ?? "").trim() && first !== identity.email)
-      return json({ error: "Det första adminkontot får bara skapas av den adress som är angiven i ACCESS_FIRST_ADMIN." }, { status: 403 });
+    // The first account is never open to everyone Access admits. With ACCESS_FIRST_ADMIN set only that
+    // address may create it; without it the person must also present ADMIN_TOKEN.
+    const designated = String(env.ACCESS_FIRST_ADMIN ?? "").trim();
+    if (designated) {
+      if (cleanEmail(designated) !== identity.email)
+        return json({ error: "Det första adminkontot får bara skapas av den adress som är angiven i ACCESS_FIRST_ADMIN." }, { status: 403 });
+    } else if (!checkAdminAuth(request, env)) {
+      return json({ error: "Ange ADMIN_TOKEN för att skapa det första adminkontot, eller sätt ACCESS_FIRST_ADMIN." }, { status: 403 });
+    }
     // One statement, so two people cannot both become the first admin.
     const result = await env.DB.prepare(
       `INSERT INTO admin_accounts (email, created_at, created_by)

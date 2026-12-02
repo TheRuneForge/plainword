@@ -80,7 +80,7 @@ function renderSetup(s) {
     if (!s.hasAdmin) {
       parts.push(
         s.signedIn
-          ? `<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Skapa det första för <strong>${esc(s.email)}</strong>, som du är inloggad som via Cloudflare Access.</p><div class="actions"><button class="btn primary" data-claim type="button">Skapa adminkonto</button></div>`
+          ? `<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Skapa det första för <strong>${esc(s.email)}</strong>, som du är inloggad som via Cloudflare Access. Om ACCESS_FIRST_ADMIN inte är satt, fyll i ADMIN_TOKEN nedan först.</p><div class="actions"><button class="btn primary" data-claim type="button">Skapa adminkonto</button></div>`
           : '<h2>Välkommen</h2><p class="hint">Det finns inget adminkonto än. Logga in via Cloudflare Access för att skapa det första.</p>',
       );
     }

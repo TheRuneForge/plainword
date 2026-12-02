@@ -20,11 +20,15 @@ test.after(() => {
   globalThis.fetch = realFetch;
 });
 
-const env = (extra = {}) => ({ DB: memoryD1(), ASSETS: { fetch: async () => new Response("asset") }, ...accessEnv, ...extra });
+const CLAIM_TOKEN = "c".repeat(40);
+const env = (extra = {}) => ({ DB: memoryD1(), ADMIN_TOKEN: CLAIM_TOKEN, ASSETS: { fetch: async () => new Response("asset") }, ...accessEnv, ...extra });
 const as = async (email, headers = {}) => ({ "cf-access-jwt-assertion": await sign(key, { email }), ...headers });
 const get = (e, path, headers) => worker.fetch(new Request(`${URL_BASE}${path}`, { headers }), e);
-const post = (e, path, body, headers = {}) =>
-  worker.fetch(new Request(`${URL_BASE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }), e);
+// A claim needs ADMIN_TOKEN (or ACCESS_FIRST_ADMIN); the helper adds the token unless a test says "no-token".
+const post = (e, path, body, { "no-token": noToken, ...headers } = {}) => {
+  const claimToken = body?.action === "claim" && !noToken && !headers.authorization && e.ADMIN_TOKEN ? { authorization: `Bearer ${e.ADMIN_TOKEN}` } : {};
+  return worker.fetch(new Request(`${URL_BASE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...claimToken, ...headers }, body: JSON.stringify(body) }), e);
+};
 const SETUP = "/api/admin/setup";
 
 test("before an admin exists the wizard status shows only what is needed to start", async () => {
@@ -138,8 +142,8 @@ test("a change through Access must come from the site's own page, not from anoth
   assert.equal(text.status, 403, "text/plain");
   const form = await rawPost(e, SETUP, "action=claim", { ...access, "content-type": "application/x-www-form-urlencoded" });
   assert.equal(form.status, 403, "form");
-  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, "sec-fetch-site": "cross-site" })).status, 403, "cross-site fetch");
-  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, origin: "https://attacker.example" })).status, 403, "foreign origin");
+  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, "no-token": true, "sec-fetch-site": "cross-site" })).status, 403, "cross-site fetch");
+  assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, "no-token": true, origin: "https://attacker.example" })).status, 403, "foreign origin");
   assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM admin_accounts").get().n, 0);
   assert.equal((await post(e, SETUP, { action: "claim" }, { ...access, origin: URL_BASE, "sec-fetch-site": "same-origin" })).status, 201, "the page itself");
   // The same for what an admin can change afterwards.
@@ -300,4 +304,19 @@ test("with ACCESS_FIRST_ADMIN set only that address can create the first account
   // A value that is not an address locks the claim for everyone instead of opening it.
   const broken = env({ ACCESS_FIRST_ADMIN: "not-an-address" });
   assert.equal((await post(broken, SETUP, { action: "claim" }, await as("boss@example.com"))).status, 403);
+});
+
+test("without ACCESS_FIRST_ADMIN the first account needs ADMIN_TOKEN as well as an Access identity", async () => {
+  const e = env();
+  const noToken = await post(e, SETUP, { action: "claim" }, { ...(await as("anyone@example.com")), "no-token": true });
+  assert.equal(noToken.status, 403);
+  const wrong = await post(e, SETUP, { action: "claim" }, { ...(await as("anyone@example.com")), authorization: `Bearer ${"x".repeat(40)}` });
+  assert.equal(wrong.status, 403);
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM admin_accounts").get().n, 0);
+  assert.equal((await post(e, SETUP, { action: "claim" }, await as("anyone@example.com"))).status, 201);
+  // A designated first admin does not need the token, and the token does not replace the designation.
+  const d = env({ ACCESS_FIRST_ADMIN: "boss@example.com" });
+  assert.equal((await post(d, SETUP, { action: "claim" }, { ...(await as("boss@example.com")), "no-token": true })).status, 201);
+  const d2 = env({ ACCESS_FIRST_ADMIN: "boss@example.com" });
+  assert.equal((await post(d2, SETUP, { action: "claim" }, await as("other@example.com"))).status, 403);
 });
