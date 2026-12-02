@@ -33,6 +33,8 @@ function installed(text) {
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
   ".github/workflows/security.yml": ["nodejs", "npm"],
+  ".github/workflows/pr-ci.yml": ["nodejs", "npm"],
+  ".github/workflows/pr-security.yml": ["nodejs", "npm"],
   ".github/workflows/pages.yml": [
     "libpython3.14-minimal",
     "libpython3.14-stdlib",
