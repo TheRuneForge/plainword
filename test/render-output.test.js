@@ -385,11 +385,14 @@ test("an ASCII alias host is rendered unchanged, and an alias host that cannot b
     const ok = renderWithAlias(plain, "alias.example.com");
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(readFileSync(join(plain, "wrangler.jsonc"), "utf8"), /"pattern": "alias\.example\.com"/);
-    const bad = join(dir, "bad");
-    const result = renderWithAlias(bad, "xn--a.example.com");
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /ALIAS_HOST is not a valid host name/);
-    assert.equal(existsSync(bad), false);
+    // domainToASCII alone would accept the ones with a path, query, fragment or line break by dropping that part.
+    for (const [index, alias] of ["xn--a.example.com", "alias.example.com/x", "tjänst.example.com?x", "alias.example.com#x", "alias.example.com\n", "alias.example.com:8080", "a b.example.com"].entries()) {
+      const bad = join(dir, `bad-${index}`);
+      const result = renderWithAlias(bad, alias);
+      assert.equal(result.status, 1, `${JSON.stringify(alias)} should be refused`);
+      assert.match(result.stderr, /ALIAS_HOST is not a valid host name/);
+      assert.equal(existsSync(bad), false, `${JSON.stringify(alias)} must not create the output directory`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

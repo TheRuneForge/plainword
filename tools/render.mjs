@@ -99,16 +99,16 @@ if (missing.length) {
 // Cloudflare stores a custom domain in its ASCII (punycode) form. A route written with å, ä or ö never
 // equals the stored one, so wrangler would try to create the record again. Every way of deploying
 // renders here (tools/deploy.sh, Workers Builds through tools/setup.mjs), so the conversion lives here.
-// It is checked before anything is created or emptied.
-const alias = values.get("ALIAS_HOST");
-if (alias) {
-  const ascii = domainToASCII(alias);
-  if (!ascii) {
-    console.error("ALIAS_HOST is not a valid host name.");
-    process.exit(1);
-  }
-  values.set("ALIAS_HOST", ascii);
+// The value is checked and converted before anything is created or emptied. An empty value means "no
+// alias" and passes through as it is. The shape is checked first, because domainToASCII silently drops
+// a path, query, fragment or trailing line break and would turn a malformed value into a usable host.
+const ALIAS_SHAPE = /^(?:|(?=.{1,253}$)([a-z0-9åäö]([a-z0-9åäö-]*[a-z0-9åäö])?\.)+[a-z]{2,})$/i;
+function aliasToAscii(alias) {
+  const ascii = ALIAS_SHAPE.test(alias) ? domainToASCII(alias) : "";
+  if (ascii === "" && alias !== "") throw new Error("ALIAS_HOST is not a valid host name.");
+  return ascii;
 }
+values.set("ALIAS_HOST", aliasToAscii(values.get("ALIAS_HOST")));
 
 // Paths from the command line are only used after they have been resolved and
 // checked against a fixed list of directories. "self" means the directory
