@@ -101,12 +101,12 @@ if (missing.length) {
 // renders here (tools/deploy.sh, Workers Builds through tools/setup.mjs, Docker), so the conversion lives
 // here, and it is checked before anything is created or emptied. The value is written into a JSON string and
 // a JavaScript string, so the converted result must be a plain host name: letters, digits and hyphens in
-// dot-separated labels, no empty label, no trailing dot. That is a whitelist on the result, because
+// dot-separated labels of at most 63 characters, no empty label, no trailing dot. That is a whitelist on the result, because
 // domainToASCII accepts quotes, semicolons and braces, decodes %22 to a quote and turns a fullwidth quote
 // into a real one. The input is checked as well, because domainToASCII silently drops a path, query,
 // fragment, port or trailing line break and would turn a malformed value into a usable host. An empty value
 // means "no alias" and stays empty. A plain ASCII host name such as localhost passes through unchanged.
-const ALIAS_AS_ASCII = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
+const ALIAS_AS_ASCII = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 function aliasToAscii(alias) {
   const ascii = /[\s/?#@:%\\]/.test(alias) ? "" : domainToASCII(alias);
   if (alias !== "" && !ALIAS_AS_ASCII.test(ascii)) throw new Error("ALIAS_HOST is not a valid host name.");

@@ -32,6 +32,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, pathToFileURL, fileURLToPath } from "node:url";
 
+// The same pattern as ALIAS_AS_ASCII in tools/render.mjs (a test keeps them equal): the alias after punycode
+// conversion, at most 253 characters, labels of at most 63.
+const ALIAS_AS_ASCII = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
 const WORKER = "plainword"; // the "name" in wrangler.jsonc
 const PRODUCTION_BRANCH = "main";
 const API = "https://api.cloudflare.com/client/v4";
@@ -96,7 +100,7 @@ function checkSettings(get, build) {
   // any request is made, that the conversion works and fits in a host name, so setup does not stop after it
   // has created the database.
   const alias = domainToASCII(checked.get("ALIAS_HOST"));
-  if ((alias === "" && checked.get("ALIAS_HOST") !== "") || alias.length > 253) throw new SetupError("ALIAS_HOST is not a valid host name.");
+  if (checked.get("ALIAS_HOST") !== "" && !ALIAS_AS_ASCII.test(alias)) throw new SetupError("ALIAS_HOST is not a valid host name.");
   // Shown as text on the page.
   if (/[\u0000-\u001f\u007f<>]/.test(get("SITE_FAMILY"))) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
   return checked;

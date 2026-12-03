@@ -420,6 +420,18 @@ test("a plain ASCII alias host, including a single-label name, is rendered uncha
   }
 });
 
+test("an alias host whose longest label is exactly 63 characters is rendered unchanged", () => {
+  const dir = tempDir();
+  try {
+    const alias = `${"a".repeat(63)}.example.com`;
+    const result = renderWithAlias(join(dir, "out"), alias);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(join(dir, "out", "wrangler.jsonc"), "utf8").includes(`"pattern": "${alias}"`), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("an alias host that is not a plain host name stops the render before anything is written", () => {
   const dir = tempDir();
   try {
@@ -430,7 +442,9 @@ test("an alias host that is not a plain host name stops the render before anythi
       'x"y.example.com', "x'y.example.com", "x`y.example.com", "x%22.example.com", "x%41.example.com", "x\uFF02y.example.com",
       "a{b}.example.com", "a;b.example.com", 'x"+(globalThis.PWN=1)+".example.com', "a_b.example.com",
       // Empty labels and a trailing dot, which the Worker never compares equal to.
-      "a..example.com", "alias.example.com.", ".example.com"];
+      "a..example.com", "alias.example.com.", ".example.com",
+      // A label longer than 63 characters, as typed and once converted to punycode, in a name well under 253.
+      `${"a".repeat(64)}.example.com`, `${"ä".repeat(60)}.example.com`];
     for (const [index, alias] of bad.entries()) {
       const out = join(dir, `bad-${index}`);
       const result = renderWithAlias(out, alias);
