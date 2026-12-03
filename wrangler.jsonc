@@ -102,17 +102,17 @@
 
   // Plain-text settings for production (secrets are set with wrangler secret put, never here).
   // https://developers.cloudflare.com/workers/configuration/environment-variables/#add-environment-variables-via-wrangler
-  // ACCESS_TEAM_DOMAIN and ACCESS_AUD let the Worker verify the Access token itself:
+  // CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD let the Worker verify the Access token itself:
   // https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy
-  // ACCESS_AUD is one audience tag, or several separated by commas: the custom domain, the
+  // CF_ACCESS_AUD is one audience tag, or several separated by commas: the custom domain, the
   // workers.dev address and the Previews can each be covered by a different Access application
   // (hostname, Worker or account policy), and each signs its tokens with its own tag. Copy each tag
   // from the Worker's Access tab (Application values) or from the hostname application in Zero Trust.
   // Result: a token from any listed application is accepted, any other is refused.
   "vars": {
     "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
-    "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
-    "ACCESS_AUD": "__ACCESS_AUD__",
+    "CF_ACCESS_TEAM_DOMAIN": "__CF_ACCESS_TEAM_DOMAIN__",
+    "CF_ACCESS_AUD": "__CF_ACCESS_AUD__",
     "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
   },
 
@@ -124,8 +124,8 @@
     // Same plain-text settings as production, so Access sign-in works on a Preview too.
     "vars": {
       "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
-      "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
-      "ACCESS_AUD": "__ACCESS_AUD__",
+      "CF_ACCESS_TEAM_DOMAIN": "__CF_ACCESS_TEAM_DOMAIN__",
+      "CF_ACCESS_AUD": "__CF_ACCESS_AUD__",
       "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
     },
     // The plainword-preview database, never the production one (all-zero ID outside a preview build).

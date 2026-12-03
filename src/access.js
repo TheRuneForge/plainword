@@ -22,14 +22,14 @@ export function cleanEmail(value) {
 // team domain -> { keys: Map(kid -> CryptoKey), expiresAt, nextFetchAt, pending: Promise }
 const keyCache = new Map();
 
-const teamDomain = (env) => String(env?.ACCESS_TEAM_DOMAIN ?? "").trim().toLowerCase();
-// ACCESS_AUD holds one audience tag, or several separated by commas: the custom domain, the
+const teamDomain = (env) => String(env?.CF_ACCESS_TEAM_DOMAIN ?? "").trim().toLowerCase();
+// CF_ACCESS_AUD holds one audience tag, or several separated by commas: the custom domain, the
 // workers.dev address and the previews can each be covered by a different Access application
 // (hostname, Worker or account policy), and each application signs its tokens with its own tag.
 const AUD_TAG = /^[a-f0-9]{16,128}$/;
 const MAX_AUDIENCES = 10;
 const audiences = (env) => {
-  const tags = String(env?.ACCESS_AUD ?? "").split(",").map((tag) => tag.trim()).filter(Boolean);
+  const tags = String(env?.CF_ACCESS_AUD ?? "").split(",").map((tag) => tag.trim()).filter(Boolean);
   return tags.length <= MAX_AUDIENCES && tags.every((tag) => AUD_TAG.test(tag)) ? tags : [];
 };
 

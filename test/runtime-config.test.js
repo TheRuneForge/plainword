@@ -55,8 +55,8 @@ test("Previews get the same Access settings, their own observability, and Worker
 
   assert.deepEqual(config.cache, { enabled: false });
   assert.deepEqual(config.previews.cache, { enabled: false });
-  assert.equal(config.previews.vars.ACCESS_TEAM_DOMAIN, config.vars.ACCESS_TEAM_DOMAIN);
-  assert.equal(config.previews.vars.ACCESS_AUD, config.vars.ACCESS_AUD);
+  assert.equal(config.previews.vars.CF_ACCESS_TEAM_DOMAIN, config.vars.CF_ACCESS_TEAM_DOMAIN);
+  assert.equal(config.previews.vars.CF_ACCESS_AUD, config.vars.CF_ACCESS_AUD);
   const observability = config.previews.observability;
   assert.equal(observability.enabled, true);
   assert.equal(observability.logs.enabled, true);

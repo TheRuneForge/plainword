@@ -33,6 +33,6 @@ export function keysFetch(keys, { status = 200 } = {}) {
   return fetchImpl;
 }
 
-export const accessEnv = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD };
+export const accessEnv = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: AUD };
 export const requestWith = (token, init = {}) =>
   new Request("https://terms.example.com/api/admin/setup", { ...init, headers: { ...(token ? { "cf-access-jwt-assertion": token } : {}), ...(init.headers ?? {}) } });
