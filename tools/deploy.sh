@@ -65,7 +65,7 @@ for arg in "$@"; do
 done
 
 if [ ! -d node_modules/wrangler ]; then
-  npm ci --no-audit --no-fund
+  npm ci
 fi
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
