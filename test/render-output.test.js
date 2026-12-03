@@ -374,3 +374,71 @@ test("a values file in the temp directory that is a link to a file outside every
     assert.equal(existsSync(out), false);
   });
 });
+
+// Every way of deploying renders here: tools/deploy.sh and Docker go straight to the renderer, without tools/setup.mjs.
+const renderWithAlias = (out, alias) =>
+  spawnSync("node", ["tools/render.mjs", "-", out], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      ...Object.fromEntries(
+        [...readFileSync(join(root, "cloudflare.example.env"), "utf8").matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm)].map((m) => [m[1], m[2]]),
+      ),
+      PUBLIC_HOST: "words.example.net",
+      ALIAS_HOST: alias,
+    },
+  });
+
+test("renders an alias host written with å, ä or ö as punycode, as Cloudflare stores it", () => {
+  const dir = tempDir();
+  try {
+    const out = join(dir, "site");
+    const result = renderWithAlias(out, "Tjänst.example.com");
+    assert.equal(result.status, 0, result.stderr);
+    const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+    assert.match(config, /"pattern": "xn--tjnst-hra\.example\.com"/);
+    assert.doesNotMatch(config, /tjänst/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a plain ASCII alias host, including a single-label name, is rendered unchanged", () => {
+  const dir = tempDir();
+  try {
+    for (const alias of ["alias.example.com", "localhost"]) {
+      const out = join(dir, alias);
+      const result = renderWithAlias(out, alias);
+      assert.equal(result.status, 0, result.stderr);
+      // A plain string check: the host name is data here, not a pattern.
+      const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+      assert.equal(config.includes(`"pattern": "${alias}"`), true, `${alias} should be rendered unchanged`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an alias host that is not a plain host name stops the render before anything is written", () => {
+  const dir = tempDir();
+  try {
+    // domainToASCII alone would accept most of these by dropping the part it does not understand.
+    const tooLong = `${"ä".repeat(60)}.`.repeat(4) + "com";
+    const bad = ["xn--a.example.com", "alias.example.com/x", "tjänst.example.com?x", "alias.example.com#x", "alias.example.com\n", "alias.example.com:8080", "a b.example.com", "user@alias.example.com", tooLong,
+      // Characters that would break out of the JSON and JavaScript strings the value is written into.
+      'x"y.example.com', "x'y.example.com", "x`y.example.com", "x%22.example.com", "x%41.example.com", "x\uFF02y.example.com",
+      "a{b}.example.com", "a;b.example.com", 'x"+(globalThis.PWN=1)+".example.com', "a_b.example.com",
+      // Empty labels and a trailing dot, which the Worker never compares equal to.
+      "a..example.com", "alias.example.com.", ".example.com"];
+    for (const [index, alias] of bad.entries()) {
+      const out = join(dir, `bad-${index}`);
+      const result = renderWithAlias(out, alias);
+      assert.equal(result.status, 1, `${JSON.stringify(alias)} should be refused`);
+      assert.match(result.stderr, /ALIAS_HOST is not a valid host name/);
+      assert.equal(existsSync(out), false, `${JSON.stringify(alias)} must not create the output directory`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

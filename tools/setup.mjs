@@ -30,7 +30,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
+import { domainToASCII, pathToFileURL, fileURLToPath } from "node:url";
 
 const WORKER = "plainword"; // the "name" in wrangler.jsonc
 const PRODUCTION_BRANCH = "main";
@@ -92,6 +92,11 @@ function checkSettings(get, build) {
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
     checked.set(name, value);
   }
+  // tools/render.mjs converts the alias host to punycode, which is how Cloudflare stores it. Check here, before
+  // any request is made, that the conversion works and fits in a host name, so setup does not stop after it
+  // has created the database.
+  const alias = domainToASCII(checked.get("ALIAS_HOST"));
+  if ((alias === "" && checked.get("ALIAS_HOST") !== "") || alias.length > 253) throw new SetupError("ALIAS_HOST is not a valid host name.");
   // Shown as text on the page.
   if (/[\u0000-\u001f\u007f<>]/.test(get("SITE_FAMILY"))) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
   return checked;
