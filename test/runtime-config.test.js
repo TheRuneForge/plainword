@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { documentationLinks } from "./helpers/doc-links.js";
 import { parseJsonc } from "./helpers/jsonc.js";
 
 test("tracked production config cannot be sanitized into a preview-only config", async () => {
@@ -74,7 +75,7 @@ test("every top-level setting in wrangler.jsonc is explained with a link to Clou
     if (!key || self.has(key)) continue;
     let comment = "";
     for (let i = index - 1; i >= 0 && /^\s*\/\//.test(lines[i]); i -= 1) comment = `${lines[i]}\n${comment}`;
-    assert.match(comment, /https:\/\/developers\.cloudflare\.com\/\S+/, `${key} has no documented comment`);
+    assert.ok(documentationLinks(comment).length > 0, `${key} has no documented comment`);
   }
 });
 
@@ -85,5 +86,19 @@ test("comments in wrangler.jsonc stay clear of what the renderer rewrites by pat
   const text = await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8");
   for (const line of text.split("\n").filter((entry) => /^\s*\/\//.test(entry))) {
     assert.doesNotMatch(line, /[{}]|__[A-Z][A-Z0-9_]*__|"name":/, line);
+  }
+});
+
+test("only a link whose host is exactly developers.cloudflare.com counts as documentation", () => {
+  assert.equal(documentationLinks("// https://developers.cloudflare.com/workers/").length, 1);
+  for (const text of [
+    "// https://developers.cloudflare.com.example.net/workers/",
+    "// https://example.net/?https://developers.cloudflare.com/workers/",
+    "// https://user@example.net/developers.cloudflare.com/workers/",
+    "// http://developers.cloudflare.com/workers/",
+    "// https://developers.cloudflare.com/",
+    "// see developers.cloudflare.com/workers/",
+  ]) {
+    assert.deepEqual(documentationLinks(text), [], text);
   }
 });
