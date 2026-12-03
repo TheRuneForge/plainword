@@ -200,3 +200,36 @@ test("keys that cannot be renewed stop working six hours after they expire", asy
   const beyond = NOW + 3_600_000 + 7 * 3_600_000;
   assert.equal(await identity(await sign(key, {}, { now: beyond }), accessEnv, fetchImpl, beyond), null, "dropped after it");
 });
+
+test("ACCESS_AUD may list several audience tags, and a token for any of them is accepted", async () => {
+  const key = await makeKey();
+  const other = "b".repeat(64);
+  const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: ` ${AUD} , ${other} ` };
+  assert.equal(accessConfigured(env), true);
+  for (const aud of [[AUD], [other], other, ["c".repeat(64), other]]) {
+    const token = await sign(key, { aud }, { now: NOW });
+    assert.deepEqual(await identity(token, env, keysFetch([key])), { email: "admin@example.com" }, JSON.stringify(aud));
+  }
+  const stranger = await sign(key, { aud: ["c".repeat(64)] }, { now: NOW });
+  assert.equal(await identity(stranger, env, keysFetch([key])), null);
+});
+
+test("an ACCESS_AUD list with a malformed or surplus tag leaves Access unconfigured", async () => {
+  const key = await makeKey();
+  const token = await sign(key, {}, { now: NOW });
+  for (const aud of [`${AUD},not-hex`, `${AUD},${"A".repeat(64)}`, Array(11).fill(AUD).join(","), " , "]) {
+    const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: aud };
+    assert.equal(accessConfigured(env), false, aud);
+    assert.equal(await identity(token, env, keysFetch([key])), null);
+  }
+});
+
+test("a token audience matches a listed tag exactly, never as text, a number or part of the list", async () => {
+  const key = await makeKey();
+  const other = "b".repeat(64);
+  const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: `${AUD},${other}` };
+  for (const aud of [[`${AUD},${other}`], `${AUD},${other}`, [` ${AUD}`], [AUD.slice(1)], [123], [null], null, [], {}]) {
+    const token = await sign(key, { aud }, { now: NOW });
+    assert.equal(await identity(token, env, keysFetch([key])), null, JSON.stringify(aud));
+  }
+});

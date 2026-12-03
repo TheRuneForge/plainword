@@ -1,10 +1,51 @@
+// Wrangler configuration for the plainword Worker (production and Worker Previews).
+//
+// This file is the source of truth: every production deploy (wrangler deploy) and every Preview
+// (wrangler preview) applies it, and overwrites what was changed by hand in the dashboard.
+// Change a setting here, not in the dashboard. tools/setup.mjs renders the placeholder values
+// into build/wrangler.jsonc before a deploy.
+//
+// Reference for every key below:
+//   https://developers.cloudflare.com/workers/wrangler/configuration/#inheritable-keys
+// Replace the part after # with the anchor named next to each setting, for example
+// #observability or #d1-databases, to go straight to that section.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "plainword",
   "main": "src/index.js",
+  // Runtime behaviour this code was written against. Anchor: #inheritable-keys.
+  // https://developers.cloudflare.com/workers/configuration/compatibility-dates/
   "compatibility_date": "2026-03-01",
+
+  // Production workers.dev address (plainword.<subdomain>.workers.dev). On, so that a deploy does
+  // not switch it off: a deploy sets the address to this value, whatever the dashboard says.
+  // Result: the address answers. It is public until Cloudflare Access protects it (see README).
+  // https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#manage-access-to-workersdev
   "workers_dev": true,
+  // Preview addresses (<preview>-plainword.<subdomain>.workers.dev). Worker Previews are served
+  // here, and Workers Builds reports their status on pull requests. On for the same reason.
+  // Result: every Preview gets an address. It is public until Cloudflare Access protects it.
+  // https://developers.cloudflare.com/workers/previews/custom-domains/#enable-workersdev-preview-urls
   "preview_urls": true,
+
+  // Workers Caching (the Worker's own response cache) stays off. Responses depend on the visitor
+  // (admin pages, Access sign-in, forms), and the Worker sets its own Cache-Control headers.
+  // Result: nothing is cached by this layer, in production and in Previews (see previews below).
+  // https://developers.cloudflare.com/workers/cache/configuration/#disable-caching
+  "cache": {
+    "enabled": false
+  },
+
+  // Workers Logs, traces and Issues for production. Previews have their own block below.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#observability
+  // Logs: https://developers.cloudflare.com/workers/observability/logs/workers-logs/#enable-workers-logs
+  //   (#invocation-logs, #head-based-sampling)
+  // Traces: https://developers.cloudflare.com/workers/observability/traces/#how-to-enable-tracing
+  //   (#sampling)
+  // Issues: https://developers.cloudflare.com/workers/wrangler/configuration/#issues
+  // redact_query_string is described in node_modules/wrangler/config-schema.json (Observability).
+  // Result: every request is logged and kept in the dashboard, 5 percent are traced, errors are
+  // grouped as Issues, and query strings are left out of logged URLs.
   "observability": {
     "enabled": true,
     "logs": {
@@ -23,6 +64,10 @@
     },
     "redact_query_string": true
   },
+
+  // Custom domains for production. A route whose host name is empty is dropped by tools/render.mjs,
+  // and a Preview never gets a route.
+  // https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#set-up-a-custom-domain-in-your-wrangler-configuration-file
   "routes": [
     {
       "pattern": "__PUBLIC_HOST__",
@@ -33,11 +78,19 @@
       "custom_domain": true
     }
   ],
+
+  // Static files from public/. The Worker runs first for every request, so it can set the security
+  // headers (CSP, HSTS, noindex) on every asset. Access for /admin is enforced by Cloudflare Access
+  // in front of the Worker; the Worker checks the Access token itself on the /api/admin routes.
+  // https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": true
   },
+
+  // The production database. tools/setup.mjs looks up the ID by name and applies the migrations.
+  // https://developers.cloudflare.com/workers/wrangler/configuration/#d1-databases
   "d1_databases": [
     {
       "binding": "DB",
@@ -46,24 +99,68 @@
       "migrations_dir": "migrations"
     }
   ],
+
+  // Plain-text settings for production (secrets are set with wrangler secret put, never here).
+  // https://developers.cloudflare.com/workers/configuration/environment-variables/#add-environment-variables-via-wrangler
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD let the Worker verify the Access token itself:
+  // https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy
+  // ACCESS_AUD is one audience tag, or several separated by commas: the custom domain, the
+  // workers.dev address and the Previews can each be covered by a different Access application
+  // (hostname, Worker or account policy), and each signs its tokens with its own tag. Copy each tag
+  // from the Worker's Access tab (Application values) or from the hostname application in Zero Trust.
+  // Result: a token from any listed application is accepted, any other is refused.
   "vars": {
     "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
     "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
     "ACCESS_AUD": "__ACCESS_AUD__",
     "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
   },
+
+  // Worker Previews: a separate copy of the Worker per branch. Previews do not inherit production
+  // settings, so everything a Preview needs is repeated here.
+  // https://developers.cloudflare.com/workers/previews/configuration/#what-goes-in-the-previews-block
+  // Secrets for Previews: https://developers.cloudflare.com/workers/previews/configuration/#secrets
   "previews": {
+    // Same plain-text settings as production, so Access sign-in works on a Preview too.
     "vars": {
       "TURNSTILE_HOSTNAMES": "__TURNSTILE_HOSTNAMES__",
       "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
       "ACCESS_AUD": "__ACCESS_AUD__",
       "ACCESS_FIRST_ADMIN": "__ACCESS_FIRST_ADMIN__"
     },
+    // The plainword-preview database, never the production one (all-zero ID outside a preview build).
     "d1_databases": [
       {
         "binding": "DB",
         "database_id": "__D1_PREVIEW_DATABASE_ID__"
       }
-    ]
+    ],
+    // Workers Caching off in Previews as well, so a Preview behaves like production.
+    // https://developers.cloudflare.com/workers/cache/configuration/#disable-caching
+    "cache": {
+      "enabled": false
+    },
+    // Logs, traces and Issues for Previews, kept apart from production. Previews are low-traffic,
+    // so every request is traced.
+    // https://developers.cloudflare.com/workers/previews/test-and-debug/#logs-and-traces
+    // Result: a Preview's Observability tab shows its requests, errors and traces.
+    "observability": {
+      "enabled": true,
+      "logs": {
+        "enabled": true,
+        "invocation_logs": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "issues": {
+        "enabled": true
+      },
+      "redact_query_string": true
+    }
   }
 }

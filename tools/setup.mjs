@@ -70,7 +70,8 @@ const SAFE = {
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
   // The Access team domain and the application's audience tag; the Worker checks every token against them.
   ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
-  ACCESS_AUD: /^[a-f0-9]{16,128}$/,
+  // One audience tag, or up to ten separated by commas (one per Access application that covers a host).
+  ACCESS_AUD: /^[a-f0-9]{16,128}(,[a-f0-9]{16,128}){0,9}$/,
   // The one person who may create the first admin account (the Worker compares it in lower case).
   ACCESS_FIRST_ADMIN: /^[^\s@"'\\<>]+@[^\s@"'\\<>]+\.[^\s@"'\\<>]+$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,

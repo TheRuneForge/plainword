@@ -143,6 +143,10 @@ test("malformed input is rejected before any request is made", async (t) => {
     [{ ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com","x":"' }, /ACCESS_TEAM_DOMAIN/],
     [{ ACCESS_AUD: "not-hex" }, /ACCESS_AUD/],
     [{ ACCESS_AUD: 'abc"def' }, /ACCESS_AUD/],
+    // A list is comma-separated hex tags without spaces, and at most ten.
+    [{ ACCESS_AUD: `${"a".repeat(64)}, ${"b".repeat(64)}` }, /ACCESS_AUD/],
+    [{ ACCESS_AUD: `${"a".repeat(64)},` }, /ACCESS_AUD/],
+    [{ ACCESS_AUD: Array(11).fill("a".repeat(64)).join(",") }, /ACCESS_AUD/],
     // The Worker matches the reported host name exactly, so a wildcard would reject every submission.
     [{ TURNSTILE_HOSTNAMES: "*.example.com" }, /TURNSTILE_HOSTNAMES/],
   ];
@@ -577,4 +581,12 @@ test("ACCESS_FIRST_ADMIN reaches the rendered config in lower case, and a bad va
   for (const bad of ['a"b@example.com', "a b@example.com", "nobody", "a@b"]) {
     await assert.rejects(harness(t).go("--workers-build", { ACCESS_FIRST_ADMIN: bad }), /ACCESS_FIRST_ADMIN/, bad);
   }
+});
+
+test("several Access audience tags reach the rendered config of production and previews", async (t) => {
+  const aud = `${"0123456789abcdef".repeat(4)},${"fedcba9876543210".repeat(4)}`;
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", ACCESS_AUD: aud });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.equal(config.match(new RegExp(`"ACCESS_AUD": "${aud}"`, "g"))?.length, 2);
 });
