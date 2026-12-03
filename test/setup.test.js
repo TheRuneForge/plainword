@@ -321,11 +321,20 @@ test("an alias host written with å, ä or ö is accepted, as the Worker and the
 test("an alias host that cannot be converted to a host name stops setup before any request is made", async (t) => {
   // "xn--a" passes the shape check but is not valid punycode. The second one fits in 253 characters as
   // typed and is longer than that once converted.
-  for (const alias of ["xn--a.example.com", `${"ä".repeat(60)}.`.repeat(4) + "com"]) {
+  // The third and fourth have a label over 63 characters in a name well under 253.
+  for (const alias of ["xn--a.example.com", `${"ä".repeat(60)}.`.repeat(4) + "com", `${"a".repeat(64)}.example.com`, `${"ä".repeat(60)}.example.com`]) {
     const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
     await assert.rejects(h.go("--workers-build", { ALIAS_HOST: alias }), /ALIAS_HOST is not a valid host name/);
     assert.deepEqual(h.calls, [], alias);
+    assert.deepEqual(h.requests, [], alias);
   }
+});
+
+test("setup and the renderer use the same alias host pattern", () => {
+  const pattern = (text) => text.match(/const ALIAS_AS_ASCII = (\/.*\/);/)?.[1];
+  const [setup, render] = ["tools/setup.mjs", "tools/render.mjs"].map((f) => readFileSync(join(root, f), "utf8"));
+  assert.ok(pattern(render), "render.mjs defines ALIAS_AS_ASCII");
+  assert.equal(pattern(setup), pattern(render));
 });
 
 test("only the checked, trimmed values are rendered; other settings are passed on untouched", async (t) => {
