@@ -12,3 +12,38 @@ test("tracked production config cannot be sanitized into a preview-only config",
   assert.match(config, /"pattern"\s*:\s*"__ALIAS_HOST__"/);
   assert.match(config, /"run_worker_first"\s*:\s*true/);
 });
+
+test("production config turns on logs, traces and issues, and redacts query strings", async () => {
+  const config = JSON.parse(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  const observability = config.observability;
+
+  assert.equal(observability.enabled, true);
+  assert.equal(observability.logs.enabled, true);
+  assert.equal(observability.logs.invocation_logs, true);
+  assert.equal(observability.logs.persist, true);
+  assert.equal(observability.traces.enabled, true);
+  assert.equal(observability.traces.persist, true);
+  assert.ok(observability.traces.head_sampling_rate > 0 && observability.traces.head_sampling_rate <= 1);
+  assert.equal(observability.issues.enabled, true);
+  assert.equal(observability.redact_query_string, true);
+});
+
+test("both workers.dev addresses stay on, so a production deploy never turns them off", async () => {
+  const config = JSON.parse(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+
+  assert.equal(config.preview_urls, true);
+  assert.equal(config.workers_dev, true);
+});
+
+test("the lockfile resolves ws to a release without the pong memory exhaustion (GHSA-37g9-w4hg-h9qr)", async () => {
+  const lock = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
+  const versions = Object.entries(lock.packages)
+    .filter(([path]) => path === "node_modules/ws" || path.endsWith("/node_modules/ws"))
+    .map(([, entry]) => entry.version);
+
+  assert.ok(versions.length > 0);
+  for (const version of versions) {
+    const [major, minor] = version.split(".").map(Number);
+    assert.ok(major > 8 || (major === 8 && minor >= 23), `ws ${version} is vulnerable`);
+  }
+});
