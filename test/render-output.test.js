@@ -38,6 +38,32 @@ test("renders into a nested directory under build/ without copying build into it
   });
 });
 
+test("the rendered wrangler.jsonc keeps the observability settings", () => {
+  inBuild((fixture) => {
+    const out = join(fixture, "site");
+    const result = render(out);
+    assert.equal(result.status, 0, result.stderr);
+    // The rendered file is JSONC (it can end a list with a trailing comma), so read the text.
+    const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+    const block = config.match(/"observability"\s*:\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
+    assert.match(block, /"logs"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);
+    assert.match(block, /"traces"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);
+    assert.match(block, /"issues"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);
+    assert.match(block, /"redact_query_string"\s*:\s*true/);
+  });
+});
+
+test("the rendered wrangler.jsonc keeps both workers.dev addresses on", () => {
+  inBuild((fixture) => {
+    const out = join(fixture, "site");
+    const result = render(out);
+    assert.equal(result.status, 0, result.stderr);
+    const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
+    assert.match(config, /"preview_urls"\s*:\s*true/);
+    assert.match(config, /"workers_dev"\s*:\s*true/);
+  });
+});
+
 test("renders into a directory below the temp directory", () => {
   const dir = tempDir();
   try {
