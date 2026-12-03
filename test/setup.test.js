@@ -139,10 +139,17 @@ test("malformed input is rejected before any request is made", async (t) => {
     [{ PUBLIC_HOST: "bad host/x" }, /PUBLIC_HOST has an unexpected shape/],
     [{ ALIAS_HOST: "-x" }, /ALIAS_HOST/],
     [{ TURNSTILE_HOSTNAMES: 'a.example.com","x":"' }, /TURNSTILE_HOSTNAMES/],
-    [{ ACCESS_TEAM_DOMAIN: "team.example.com" }, /ACCESS_TEAM_DOMAIN/],
-    [{ ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com","x":"' }, /ACCESS_TEAM_DOMAIN/],
-    [{ ACCESS_AUD: "not-hex" }, /ACCESS_AUD/],
-    [{ ACCESS_AUD: 'abc"def' }, /ACCESS_AUD/],
+    [{ CF_ACCESS_TEAM_DOMAIN: "team.example.com" }, /CF_ACCESS_TEAM_DOMAIN/],
+    [{ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com","x":"' }, /CF_ACCESS_TEAM_DOMAIN/],
+    [{ CF_ACCESS_AUD: "not-hex" }, /CF_ACCESS_AUD/],
+    [{ CF_ACCESS_AUD: 'abc"def' }, /CF_ACCESS_AUD/],
+    // A list is comma-separated hex tags without spaces, and at most ten.
+    [{ CF_ACCESS_AUD: `${"a".repeat(64)}, ${"b".repeat(64)}` }, /CF_ACCESS_AUD/],
+    [{ CF_ACCESS_AUD: `${"a".repeat(64)},` }, /CF_ACCESS_AUD/],
+    [{ CF_ACCESS_AUD: Array(11).fill("a".repeat(64)).join(",") }, /CF_ACCESS_AUD/],
+    // The Access settings were renamed; a value under the old name must not be ignored silently.
+    [{ ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com" }, /ACCESS_TEAM_DOMAIN is now called CF_ACCESS_TEAM_DOMAIN/],
+    [{ ACCESS_AUD: "a".repeat(64) }, /ACCESS_AUD is now called CF_ACCESS_AUD/],
     // The Worker matches the reported host name exactly, so a wildcard would reject every submission.
     [{ TURNSTILE_HOSTNAMES: "*.example.com" }, /TURNSTILE_HOSTNAMES/],
   ];
@@ -301,10 +308,33 @@ test("line breaks and quotes in settings are rejected before anything is created
 
 test("an alias host written with å, ä or ö is accepted, as the Worker and the production check expect", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-5qa.example.com" });
-  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"pattern": "tjänst\.example\.com"/);
+  await h.go("--workers-build", { ALIAS_HOST: "tjänst.example.com", TURNSTILE_HOSTNAMES: "terms.example.com, xn--tjnst-hra.example.com" });
+  // Cloudflare stores the domain as punycode, so the route is written that way: a route with å, ä or ö
+  // never equals the stored one and wrangler would try to create the record again.
+  const rendered = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.match(rendered, /"pattern": "xn--tjnst-hra\.example\.com"/);
+  assert.doesNotMatch(rendered, /tjänst/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj\u00e4nst.example.com/x" }), /ALIAS_HOST/);
   await assert.rejects(harness(t).go("--workers-build", { ALIAS_HOST: "tj$nst.example.com" }), /ALIAS_HOST/);
+});
+
+test("an alias host that cannot be converted to a host name stops setup before any request is made", async (t) => {
+  // "xn--a" passes the shape check but is not valid punycode. The second one fits in 253 characters as
+  // typed and is longer than that once converted.
+  // The third and fourth have a label over 63 characters in a name well under 253.
+  for (const alias of ["xn--a.example.com", `${"ä".repeat(60)}.`.repeat(4) + "com", `${"a".repeat(64)}.example.com`, `${"ä".repeat(60)}.example.com`]) {
+    const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+    await assert.rejects(h.go("--workers-build", { ALIAS_HOST: alias }), /ALIAS_HOST is not a valid host name/);
+    assert.deepEqual(h.calls, [], alias);
+    assert.deepEqual(h.requests, [], alias);
+  }
+});
+
+test("setup and the renderer use the same alias host pattern", () => {
+  const pattern = (text) => text.match(/const ALIAS_AS_ASCII = (\/.*\/);/)?.[1];
+  const [setup, render] = ["tools/setup.mjs", "tools/render.mjs"].map((f) => readFileSync(join(root, f), "utf8"));
+  assert.ok(pattern(render), "render.mjs defines ALIAS_AS_ASCII");
+  assert.equal(pattern(setup), pattern(render));
 });
 
 test("only the checked, trimmed values are rendered; other settings are passed on untouched", async (t) => {
@@ -538,19 +568,19 @@ test("the README gives the preview command that this script is built for, in bot
 test("the Access team domain and audience reach the rendered config, and an unset pair stays empty", async (t) => {
   const aud = "0123456789abcdef".repeat(4);
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", ACCESS_AUD: aud });
+  await h.go("--workers-build", { CF_ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", CF_ACCESS_AUD: aud });
   const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
-  assert.match(config, /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
-  assert.match(config, new RegExp(`"ACCESS_AUD": "${aud}"`));
+  assert.match(config, /"CF_ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+  assert.match(config, new RegExp(`"CF_ACCESS_AUD": "${aud}"`));
   const none = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
   await none.go("--workers-build");
-  assert.match(readFileSync(join(none.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_AUD": ""/);
+  assert.match(readFileSync(join(none.outDir, "wrangler.jsonc"), "utf8"), /"CF_ACCESS_AUD": ""/);
 });
 
 test("the Access team domain is lower-cased before it is checked and rendered", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
-  await h.go("--workers-build", { ACCESS_TEAM_DOMAIN: "MyTeam.CloudflareAccess.com", ACCESS_AUD: "0123456789abcdef".repeat(4) });
-  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
+  await h.go("--workers-build", { CF_ACCESS_TEAM_DOMAIN: "MyTeam.CloudflareAccess.com", CF_ACCESS_AUD: "0123456789abcdef".repeat(4) });
+  assert.match(readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8"), /"CF_ACCESS_TEAM_DOMAIN": "myteam\.cloudflareaccess\.com"/);
 });
 
 test("a rendered config that binds another database than the resolved one is refused", (t) => {
@@ -577,4 +607,12 @@ test("ACCESS_FIRST_ADMIN reaches the rendered config in lower case, and a bad va
   for (const bad of ['a"b@example.com', "a b@example.com", "nobody", "a@b"]) {
     await assert.rejects(harness(t).go("--workers-build", { ACCESS_FIRST_ADMIN: bad }), /ACCESS_FIRST_ADMIN/, bad);
   }
+});
+
+test("several Access audience tags reach the rendered config of production and previews", async (t) => {
+  const aud = `${"0123456789abcdef".repeat(4)},${"fedcba9876543210".repeat(4)}`;
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
+  await h.go("--workers-build", { CF_ACCESS_TEAM_DOMAIN: "myteam.cloudflareaccess.com", CF_ACCESS_AUD: aud });
+  const config = readFileSync(join(h.outDir, "wrangler.jsonc"), "utf8");
+  assert.equal(config.match(new RegExp(`"CF_ACCESS_AUD": "${aud}"`, "g"))?.length, 2);
 });

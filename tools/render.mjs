@@ -36,7 +36,7 @@ import {
 } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { domainToASCII, fileURLToPath } from "node:url";
 
 const [valuesFile, outArg, overlayArg] = process.argv.slice(2);
 if (!valuesFile || !outArg) {
@@ -95,6 +95,24 @@ if (missing.length) {
   );
   process.exit(1);
 }
+
+// Cloudflare stores a custom domain in its ASCII (punycode) form. A route written with å, ä or ö never
+// equals the stored one, so wrangler would try to create the record again. Every way of deploying
+// renders here (tools/deploy.sh, Workers Builds through tools/setup.mjs, Docker), so the conversion lives
+// here, and it is checked before anything is created or emptied. The value is written into a JSON string and
+// a JavaScript string, so the converted result must be a plain host name: letters, digits and hyphens in
+// dot-separated labels of at most 63 characters, no empty label, no trailing dot. That is a whitelist on the result, because
+// domainToASCII accepts quotes, semicolons and braces, decodes %22 to a quote and turns a fullwidth quote
+// into a real one. The input is checked as well, because domainToASCII silently drops a path, query,
+// fragment, port or trailing line break and would turn a malformed value into a usable host. An empty value
+// means "no alias" and stays empty. A plain ASCII host name such as localhost passes through unchanged.
+const ALIAS_AS_ASCII = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+function aliasToAscii(alias) {
+  const ascii = /[\s/?#@:%\\]/.test(alias) ? "" : domainToASCII(alias);
+  if (alias !== "" && !ALIAS_AS_ASCII.test(ascii)) throw new Error("ALIAS_HOST is not a valid host name.");
+  return ascii;
+}
+values.set("ALIAS_HOST", aliasToAscii(values.get("ALIAS_HOST")));
 
 // Paths from the command line are only used after they have been resolved and
 // checked against a fixed list of directories. "self" means the directory

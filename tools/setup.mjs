@@ -30,7 +30,11 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
+import { domainToASCII, pathToFileURL, fileURLToPath } from "node:url";
+
+// The same pattern as ALIAS_AS_ASCII in tools/render.mjs (a test keeps them equal): the alias after punycode
+// conversion, at most 253 characters, labels of at most 63.
+const ALIAS_AS_ASCII = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
 const WORKER = "plainword"; // the "name" in wrangler.jsonc
 const PRODUCTION_BRANCH = "main";
@@ -69,22 +73,34 @@ const SAFE = {
   TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.-]+(, ?[A-Za-z0-9.-]+)*$/,
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
   // The Access team domain and the application's audience tag; the Worker checks every token against them.
-  ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
-  ACCESS_AUD: /^[a-f0-9]{16,128}$/,
+  CF_ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
+  // One audience tag, or up to ten separated by commas (one per Access application that covers a host).
+  CF_ACCESS_AUD: /^[a-f0-9]{16,128}(,[a-f0-9]{16,128}){0,9}$/,
   // The one person who may create the first admin account (the Worker compares it in lower case).
   ACCESS_FIRST_ADMIN: /^[^\s@"'\\<>]+@[^\s@"'\\<>]+\.[^\s@"'\\<>]+$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
   THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,
 };
+// Former names of the Access settings. A value left under an old name would otherwise be ignored
+// without a word, and /admin would stay locked.
+const RENAMED = { ACCESS_TEAM_DOMAIN: "CF_ACCESS_TEAM_DOMAIN", ACCESS_AUD: "CF_ACCESS_AUD" };
 function checkSettings(get, build) {
+  for (const [old, current] of Object.entries(RENAMED)) {
+    if (get(old)) throw new SetupError(`${old} is now called ${current}. Rename the variable (under Settings → Builds for Workers Builds).`);
+  }
   if (build && !get("PUBLIC_HOST")) throw new SetupError("PUBLIC_HOST is missing. Add it as a build variable under Settings → Builds.");
   const checked = new Map();
   for (const [name, pattern] of Object.entries(SAFE)) {
     // Host names are not case sensitive, and the Worker compares the team domain in lower case.
-    const value = name === "ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
+    const value = name === "CF_ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
     checked.set(name, value);
   }
+  // tools/render.mjs converts the alias host to punycode, which is how Cloudflare stores it. Check here, before
+  // any request is made, that the conversion works and fits in a host name, so setup does not stop after it
+  // has created the database.
+  const alias = domainToASCII(checked.get("ALIAS_HOST"));
+  if (checked.get("ALIAS_HOST") !== "" && !ALIAS_AS_ASCII.test(alias)) throw new SetupError("ALIAS_HOST is not a valid host name.");
   // Shown as text on the page.
   if (/[\u0000-\u001f\u007f<>]/.test(get("SITE_FAMILY"))) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
   return checked;

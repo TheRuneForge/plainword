@@ -26,7 +26,7 @@ test("the keys are fetched from the team domain and cached", async () => {
 test("Access that is not configured, or a request without a token, gives no identity", async () => {
   const key = await makeKey();
   const token = await sign(key, {}, { now: NOW });
-  for (const env of [{}, { ACCESS_TEAM_DOMAIN: TEAM }, { ACCESS_AUD: AUD }, { ACCESS_TEAM_DOMAIN: "evil.example.com", ACCESS_AUD: AUD }, { ACCESS_TEAM_DOMAIN: `x.${TEAM}.evil.com`, ACCESS_AUD: AUD }]) {
+  for (const env of [{}, { CF_ACCESS_TEAM_DOMAIN: TEAM }, { CF_ACCESS_AUD: AUD }, { CF_ACCESS_TEAM_DOMAIN: "evil.example.com", CF_ACCESS_AUD: AUD }, { CF_ACCESS_TEAM_DOMAIN: `x.${TEAM}.evil.com`, CF_ACCESS_AUD: AUD }]) {
     assert.equal(accessConfigured(env), false, JSON.stringify(env));
     assert.equal(await identity(token, env, keysFetch([key])), null);
   }
@@ -199,4 +199,47 @@ test("keys that cannot be renewed stop working six hours after they expire", asy
   assert.ok(await identity(await sign(key, {}, { now: within }), accessEnv, fetchImpl, within), "still trusted just inside the limit");
   const beyond = NOW + 3_600_000 + 7 * 3_600_000;
   assert.equal(await identity(await sign(key, {}, { now: beyond }), accessEnv, fetchImpl, beyond), null, "dropped after it");
+});
+
+test("CF_ACCESS_AUD may list several audience tags, and a token for any of them is accepted", async () => {
+  const key = await makeKey();
+  const other = "b".repeat(64);
+  const env = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: ` ${AUD} , ${other} ` };
+  assert.equal(accessConfigured(env), true);
+  for (const aud of [[AUD], [other], other, ["c".repeat(64), other]]) {
+    const token = await sign(key, { aud }, { now: NOW });
+    assert.deepEqual(await identity(token, env, keysFetch([key])), { email: "admin@example.com" }, JSON.stringify(aud));
+  }
+  const stranger = await sign(key, { aud: ["c".repeat(64)] }, { now: NOW });
+  assert.equal(await identity(stranger, env, keysFetch([key])), null);
+});
+
+test("an CF_ACCESS_AUD list with a malformed or surplus tag leaves Access unconfigured", async () => {
+  const key = await makeKey();
+  const token = await sign(key, {}, { now: NOW });
+  for (const aud of [`${AUD},not-hex`, `${AUD},${"A".repeat(64)}`, Array(11).fill(AUD).join(","), " , "]) {
+    const env = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: aud };
+    assert.equal(accessConfigured(env), false, aud);
+    assert.equal(await identity(token, env, keysFetch([key])), null);
+  }
+});
+
+test("a token audience matches a listed tag exactly, never as text, a number or part of the list", async () => {
+  const key = await makeKey();
+  const other = "b".repeat(64);
+  const env = { CF_ACCESS_TEAM_DOMAIN: TEAM, CF_ACCESS_AUD: `${AUD},${other}` };
+  for (const aud of [[`${AUD},${other}`], `${AUD},${other}`, [` ${AUD}`], [AUD.slice(1)], [123], [null], null, [], {}]) {
+    const token = await sign(key, { aud }, { now: NOW });
+    assert.equal(await identity(token, env, keysFetch([key])), null, JSON.stringify(aud));
+  }
+});
+
+test("the Worker reads only the CF_ACCESS_ names, not the former ACCESS_ names", async () => {
+  const key = await makeKey();
+  const token = await sign(key, {}, { now: NOW });
+  const old = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD };
+  assert.equal(accessConfigured(old), false);
+  assert.equal(await identity(token, old, keysFetch([key])), null);
+  assert.equal(accessConfigured(accessEnv), true);
+  assert.deepEqual(Object.keys(accessEnv).sort(), ["CF_ACCESS_AUD", "CF_ACCESS_TEAM_DOMAIN"]);
 });

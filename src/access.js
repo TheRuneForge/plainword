@@ -22,11 +22,19 @@ export function cleanEmail(value) {
 // team domain -> { keys: Map(kid -> CryptoKey), expiresAt, nextFetchAt, pending: Promise }
 const keyCache = new Map();
 
-const teamDomain = (env) => String(env?.ACCESS_TEAM_DOMAIN ?? "").trim().toLowerCase();
-const audience = (env) => String(env?.ACCESS_AUD ?? "").trim();
+const teamDomain = (env) => String(env?.CF_ACCESS_TEAM_DOMAIN ?? "").trim().toLowerCase();
+// CF_ACCESS_AUD holds one audience tag, or several separated by commas: the custom domain, the
+// workers.dev address and the previews can each be covered by a different Access application
+// (hostname, Worker or account policy), and each application signs its tokens with its own tag.
+const AUD_TAG = /^[a-f0-9]{16,128}$/;
+const MAX_AUDIENCES = 10;
+const audiences = (env) => {
+  const tags = String(env?.CF_ACCESS_AUD ?? "").split(",").map((tag) => tag.trim()).filter(Boolean);
+  return tags.length <= MAX_AUDIENCES && tags.every((tag) => AUD_TAG.test(tag)) ? tags : [];
+};
 
 export function accessConfigured(env) {
-  return TEAM_DOMAIN.test(teamDomain(env)) && audience(env) !== "";
+  return TEAM_DOMAIN.test(teamDomain(env)) && audiences(env).length > 0;
 }
 
 function base64url(text) {
@@ -110,8 +118,9 @@ export async function accessIdentity(request, env, { now = Date.now(), fetchImpl
     if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64url(parts[2]), signed))) return null;
     const claims = decodePart(parts[1]);
     const seconds = Math.floor(now / 1000);
-    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-    if (!audiences.includes(audience(env))) return null;
+    const tokenAudiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const ours = audiences(env);
+    if (!tokenAudiences.some((tag) => ours.includes(tag))) return null;
     if (claims.iss !== `https://${team}`) return null;
     if (typeof claims.exp !== "number" || claims.exp + LEEWAY_S < seconds) return null;
     if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf - LEEWAY_S > seconds)) return null;
