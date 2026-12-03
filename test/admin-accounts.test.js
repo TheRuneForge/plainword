@@ -40,7 +40,7 @@ test("before an admin exists the wizard status shows only what is needed to star
 });
 
 test("without Access configured the wizard says so and nobody can claim an account", async () => {
-  const e = env({ ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "" });
+  const e = env({ CF_ACCESS_TEAM_DOMAIN: "", CF_ACCESS_AUD: "" });
   assert.equal((await (await get(e, SETUP, await as("first@example.com"))).json()).accessConfigured, false);
   const claim = await post(e, SETUP, { action: "claim" }, await as("first@example.com"));
   assert.equal(claim.status, 409);

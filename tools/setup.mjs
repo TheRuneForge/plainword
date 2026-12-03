@@ -69,20 +69,26 @@ const SAFE = {
   TURNSTILE_HOSTNAMES: /^[A-Za-z0-9.-]+(, ?[A-Za-z0-9.-]+)*$/,
   TURNSTILE_SITE_KEY: /^[A-Za-z0-9_-]+$/,
   // The Access team domain and the application's audience tag; the Worker checks every token against them.
-  ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
+  CF_ACCESS_TEAM_DOMAIN: /^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
   // One audience tag, or up to ten separated by commas (one per Access application that covers a host).
-  ACCESS_AUD: /^[a-f0-9]{16,128}(,[a-f0-9]{16,128}){0,9}$/,
+  CF_ACCESS_AUD: /^[a-f0-9]{16,128}(,[a-f0-9]{16,128}){0,9}$/,
   // The one person who may create the first admin account (the Worker compares it in lower case).
   ACCESS_FIRST_ADMIN: /^[^\s@"'\\<>]+@[^\s@"'\\<>]+\.[^\s@"'\\<>]+$/,
   THEME_KEY_PREFIX: /^[A-Za-z0-9_.-]+$/,
   THEME_COOKIE_DOMAIN: /^[A-Za-z0-9.-]+$/,
 };
+// Former names of the Access settings. A value left under an old name would otherwise be ignored
+// without a word, and /admin would stay locked.
+const RENAMED = { ACCESS_TEAM_DOMAIN: "CF_ACCESS_TEAM_DOMAIN", ACCESS_AUD: "CF_ACCESS_AUD" };
 function checkSettings(get, build) {
+  for (const [old, current] of Object.entries(RENAMED)) {
+    if (get(old)) throw new SetupError(`${old} is now called ${current}. Rename the variable (under Settings → Builds for Workers Builds).`);
+  }
   if (build && !get("PUBLIC_HOST")) throw new SetupError("PUBLIC_HOST is missing. Add it as a build variable under Settings → Builds.");
   const checked = new Map();
   for (const [name, pattern] of Object.entries(SAFE)) {
     // Host names are not case sensitive, and the Worker compares the team domain in lower case.
-    const value = name === "ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
+    const value = name === "CF_ACCESS_TEAM_DOMAIN" || name === "ACCESS_FIRST_ADMIN" ? get(name).toLowerCase() : get(name);
     if (value && !pattern.test(value)) throw new SetupError(`${name} has an unexpected shape (no quotes, spaces or line breaks; host names as plain names).`);
     checked.set(name, value);
   }
