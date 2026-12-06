@@ -8,6 +8,7 @@
 - Fix a finding with a code change. Resolve a thread only when the finding is fixed, or shown to be wrong with evidence. A policy decision stays open for the owner.
 - Never add commits to a pull request that is ready for review or has auto-merge on. Every push runs CI and the reviews again and disturbs the merge queue. Plan the whole change and check it while the pull request is a draft, and turn on auto-merge only when the content is final. If something was missed, open a new draft pull request.
 - A pull request gets at most two review rounds. If it is still wrong after the second, close it and rewrite it from scratch on a new branch.
+- Look it up before you say it. Before you state a fact or write anything that depends on one (a tool, library, API, service, setting, file, command, version, a past event, anything), read the primary source first: the official documentation, the code, the config or the output of a command. Do it before answering, not after the owner pushes back. Do not answer from memory and do not guess. If a source cannot be reached, try another route to the same source. If that fails too, say which part is unchecked and why, and do not present it as fact.
 - Do exactly what is asked. No extra files, tools, languages or rule changes without asking first.
 - Nothing personal in code or docs. Generic placeholders only.
 - Code, commits, PRs and labels in English. Documentation in English first, with a Swedish copy in `/sv`. Talk to the owner in Swedish, briefly, and report only what was added, changed or removed.
