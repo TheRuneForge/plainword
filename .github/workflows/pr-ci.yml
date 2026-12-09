@@ -1,7 +1,7 @@
 name: Pull request CI
 
-# The ruleset requires the same checks on the pull request head, and ci.yml only runs in the
-# merge queue. This is a copy of ci.yml that runs on pull requests; keep the job names equal.
+# Run the same test suite for release pull requests targeting main. The development
+# workflow covers pull requests targeting dev; keep the check names consistent.
 on:
   pull_request:
     branches: [main]
