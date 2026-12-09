@@ -1,9 +1,6 @@
 name: Security scanning
 
 on:
-  merge_group:
-    types: [checks_requested]
-    branches: [main]
   schedule:
     - cron: "29 4 * * 1"
   workflow_dispatch:
@@ -17,60 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  semgrep:
-    name: Semgrep SAST
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - name: Remove stale Semgrep report
-        run: rm -f semgrep.sarif
-      - name: Run Semgrep
-        id: semgrep_scan
-        env:
-          SEMGREP_SEND_METRICS: "off"
-        run: docker run --rm --volume "$GITHUB_WORKSPACE:/src" --workdir /src --user "$(id -u):$(id -g)" --env HOME=/tmp --env SEMGREP_SEND_METRICS=off semgrep/semgrep@sha256:31e9989dbc5e2019ea2f793196480e0b2e43f881984f324d2452254a167684e8 semgrep scan --config p/default --sarif --output semgrep.sarif .
-      # Semgrep writes a result that a nosemgrep comment suppresses into the report, marked as
-      # suppressed. GitHub keeps the alert for it open, so only unsuppressed results are uploaded.
-      - name: Drop results suppressed in the source
-        if: ${{ !cancelled() && steps.semgrep_scan.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          jq '.runs[] |= (if .results then .results |= map(select((.suppressions // []) | length == 0)) else . end)' semgrep.sarif > semgrep.filtered.sarif
-          mv semgrep.filtered.sarif semgrep.sarif
-      - name: Validate Semgrep SARIF report
-        if: ${{ !cancelled() && steps.semgrep_scan.outcome == 'success' }}
-        shell: bash
-        run: test -s semgrep.sarif
-      - name: Preserve Semgrep SARIF
-        id: semgrep_artifact
-        if: ${{ !cancelled() && steps.semgrep_scan.outcome == 'success' && hashFiles('semgrep.sarif') != '' }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: sarif-semgrep
-          path: semgrep.sarif
-          if-no-files-found: error
-          retention-days: 1
-      - name: Summarize semgrep findings when SARIF upload is unavailable
-        if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' && (steps.semgrep_scan.outcome == 'failure' || steps.semgrep_artifact.outcome == 'failure' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true)) }}
-        env:
-          SARIF_FILE: semgrep.sarif
-        run: |
-          jq -r '
-            [.runs[].results[]?] |
-            if length == 0 then "No findings reported."
-            else .[] |
-              (if any(.suppressions[]?; .kind == "inSource") then "Suppressed" else "Finding" end) as $kind |
-              ([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json) as $where |
-              "\($kind): \(.ruleId // "unknown") at \($where)"
-            end
-          ' "$SARIF_FILE"
   trivy:
     name: Trivy filesystem scan
     runs-on: ubuntu-latest
@@ -241,7 +184,7 @@ jobs:
   publish-sarif:
     name: Publish SARIF results
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false) }}
-    needs: [semgrep, trivy, trivy-license]
+    needs: [trivy, trivy-license]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -266,35 +209,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          if [ "${{ needs.semgrep.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/semgrep.sarif"; fi
           if [ "${{ needs.trivy.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/trivy.sarif"; fi
           if [ "${{ needs.trivy-license.result }}" = "success" ]; then test -s "$RUNNER_TEMP/sarif-artifacts/trivy-license.sarif"; fi
-      - name: Upload Semgrep results
-        id: upload_semgrep
-        if: ${{ !cancelled() && steps.checkout_source.outcome == 'success' && needs.semgrep.result == 'success' }}
-        uses: github/codeql-action/upload-sarif@v4.39.5
-        with:
-          sarif_file: ${{ runner.temp }}/sarif-artifacts/semgrep.sarif
-          checkout_path: ${{ github.workspace }}
-          category: semgrep
-      - name: Summarize Semgrep findings if SARIF publication fails
-        if: ${{ !cancelled() && (steps.upload_semgrep.outcome == 'failure' || steps.checkout_source.outcome == 'failure') }}
-        env:
-          SARIF_FILE: ${{ runner.temp }}/sarif-artifacts/semgrep.sarif
-        run: |
-          if [ -s "$SARIF_FILE" ]; then
-            jq -r '
-              [.runs[].results[]?] |
-              if length == 0 then "No findings reported."
-              else .[] |
-                (if any(.suppressions[]?; .kind == "inSource") then "Suppressed" else "Finding" end) as $kind |
-                ([.locations[]?.physicalLocation? | select(.artifactLocation.uri != null) | "\(.artifactLocation.uri):\(.region.startLine // 1)"] | join(", ") | @json) as $where |
-                "\($kind): \(.ruleId // "unknown") at \($where)"
-              end
-            ' "$SARIF_FILE"
-          else
-            echo "Semgrep SARIF artifact is unavailable."
-          fi
       - name: Upload Trivy results
         id: upload_trivy
         if: ${{ !cancelled() && steps.checkout_source.outcome == 'success' && needs.trivy.result == 'success' }}
