@@ -8,9 +8,6 @@ const root = resolve(import.meta.dirname, "..");
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
 const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f));
 
-// Packages that carry a date or hash as their version, not a major.minor series.
-const UNPINNED = new Set(["ca-certificates"]);
-
 // Every package named in an `apt` or `apt-get` install command, as written.
 function installed(text) {
   const joined = text.replace(/\\\n\s*/g, " ");
@@ -34,7 +31,6 @@ const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
   ".github/workflows/security.yml": ["nodejs", "npm"],
   ".github/workflows/pr-ci.yml": ["nodejs", "npm"],
-  ".github/workflows/pr-security.yml": ["nodejs", "npm"],
   ".github/workflows/pages.yml": [
     "libpython3.14-minimal",
     "libpython3.14-stdlib",
@@ -57,15 +53,10 @@ test("the files that install APT packages are the ones listed here, with exactly
   assert.deepEqual(found, Object.fromEntries(Object.entries(EXPECTED).map(([f, n]) => [f, [...n].sort()])));
 });
 
-test("every package installed with apt is pinned to major.minor with a quoted trailing wildcard", () => {
+test("APT package installs do not pin versions", () => {
   for (const file of files) {
-    for (const { name, version, quoted } of installed(readFileSync(join(root, file), "utf8"))) {
-      if (UNPINNED.has(name)) {
-        assert.equal(version, "", `${file}: ${name} must stay unpinned`);
-        continue;
-      }
-      assert.match(version, /^\d+\.\d+\.\*$/, `${file}: ${name}${version ? `=${version}` : ""} is not pinned as major.minor.*`);
-      assert.ok(quoted, `${file}: ${name} must be quoted, or the shell may expand the *`);
+    for (const { name, version } of installed(readFileSync(join(root, file), "utf8"))) {
+      assert.equal(version, "", `${file}: ${name} must not be version-pinned`);
     }
   }
 });
