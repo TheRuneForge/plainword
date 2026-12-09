@@ -23,7 +23,7 @@ jobs:
     steps:
       # Check out the pull request head, not the merge commit, so the coverage line numbers
       # match the commit the report is recorded against.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -38,7 +38,7 @@ jobs:
       # The upload is skipped for pull requests from forks, which get a read-only token.
       - name: Upload coverage report
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
+        uses: actions/upload-code-coverage@v1.4.4
         with:
           file: coverage/cobertura-coverage.xml
           language: JavaScript
