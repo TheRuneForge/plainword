@@ -1,8 +1,7 @@
 name: CI
 
 on:
-  merge_group:
-    types: [checks_requested]
+  push:
     branches: [main]
 
 permissions:
@@ -21,11 +20,10 @@ jobs:
       id-token: write
       code-quality: write
     steps:
-      # Check out the pull request head, not the merge commit, so the coverage line numbers
-      # match the commit the report is recorded against.
+      # Test the commit that was pushed to main.
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - run: |
           sudo apt-get -o Acquire::Retries=3 update
@@ -35,9 +33,7 @@ jobs:
           echo /usr/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run test:coverage
-      # The upload is skipped for pull requests from forks, which get a read-only token.
       - name: Upload coverage report
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-code-coverage@v1.4.4
         with:
           file: coverage/cobertura-coverage.xml
