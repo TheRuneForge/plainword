@@ -8,9 +8,6 @@ const root = resolve(import.meta.dirname, "..");
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
 const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f));
 
-// Packages that carry a date or hash as their version, not a major.minor series.
-const UNPINNED = new Set(["ca-certificates"]);
-
 // Every package named in an `apt` or `apt-get` install command, as written.
 function installed(text) {
   const joined = text.replace(/\\\n\s*/g, " ");
