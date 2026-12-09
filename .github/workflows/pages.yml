@@ -2,8 +2,21 @@ name: Docs
 
 on:
   pull_request:
+    branches: [dev]
+    paths:
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'tools/docs-site.mjs'
+      - 'zensical.toml'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'tools/docs-site.mjs'
+      - 'zensical.toml'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +24,7 @@ permissions:
 
 concurrency:
   group: docs-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -38,12 +51,12 @@ jobs:
       - run: node tools/docs-site.mjs
       - run: '"$RUNNER_TEMP/docs-venv/bin/zensical" build --clean --strict'
       - uses: actions/upload-pages-artifact@v5.0.0
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
