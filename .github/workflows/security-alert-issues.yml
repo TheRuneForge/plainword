@@ -325,7 +325,7 @@ jobs:
               last_error = None
               for attempt in range(3):
                   try:
-                      data = request("GET", f"/repos/{REPOSITORY}/contents/.github/CODEOWNERS")
+                      data = request("GET", f"/repos/{REPOSITORY}/contents/CODEOWNERS")
                       break
                   except RuntimeError as error:
                       if "HTTP 404" in str(error):
