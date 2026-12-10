@@ -3,8 +3,20 @@ name: Docs
 on:
   pull_request:
     branches: [dev, main]
+    paths:
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'tools/docs-site.mjs'
+      - 'zensical.toml'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'tools/docs-site.mjs'
+      - 'zensical.toml'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +24,7 @@ permissions:
 
 concurrency:
   group: docs-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:

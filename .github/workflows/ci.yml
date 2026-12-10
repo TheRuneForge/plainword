@@ -3,6 +3,12 @@ name: CI
 on:
   pull_request:
     branches: [dev]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'tools/docs-site.mjs'
+      - 'zensical.toml'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +17,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   test:
