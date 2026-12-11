@@ -57,15 +57,18 @@ flowchart TD
     I --> F
     G -- No --> J[Investigate missing or skipped review]
     J --> F
-    F -- Yes --> K[Address findings and enable auto-merge squash]
-    K --> L{Remaining required checks and approvals satisfied?}
-    L -- No --> M[Wait; keep protections in force]
-    M --> L
-    L -- Yes --> N[GitHub squash-merges PR]
-    N --> O[GitHub deletes merged branch]
-    O --> P{Defect found later?}
-    P -- Yes --> Q[Open a new corrective PR]
-    P -- No --> R[Continue development]
+    F -- Yes --> K{Actionable findings remain?}
+    K -- Yes --> X[Return to Draft; fix and validate locally]
+    X --> D
+    K -- No --> L[Enable auto-merge with squash]
+    L --> M{Remaining required checks and approvals satisfied?}
+    M -- No --> N[Wait; keep protections in force]
+    N --> M
+    M -- Yes --> O[GitHub squash-merges PR]
+    O --> P[GitHub deletes merged branch]
+    P --> Q{Defect found later?}
+    Q -- Yes --> R[Open a new corrective PR]
+    Q -- No --> S[Continue development]
 ~~~
 
 ## Labels
