@@ -523,6 +523,13 @@ test("the production build runs on main, and outside Workers Builds without a br
   }
 });
 
+test("Worker preview postinstall skips the optional docs bundle", async (t) => {
+  const h = harness(t);
+  await h.go("--postinstall", { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feature/x", SKIP_DOCS: "" });
+  assert.equal(h.calls.length, 1, "only the preview database migration runs");
+  assert.match(h.lines.join("\n"), /Skipping the optional \/docs bundle in a Worker preview build/);
+});
+
 test("--postinstall on a branch other than main prepares the preview, and points wrangler at the copy", async (t) => {
   const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }] });
   const file = h.redirectFile;

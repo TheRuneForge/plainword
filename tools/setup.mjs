@@ -255,12 +255,16 @@ export function checkRenderedBindings(outDir, database) {
   }
 }
 
-// The documentation under /docs is a bonus: it needs python3 with venv.
+// The documentation under /docs is a bonus: it needs Python 3.11 or newer.
 function buildDocs({ run, say, root, outDir, env }) {
+  if (env.WORKERS_CI && env.WORKERS_CI_BRANCH && env.WORKERS_CI_BRANCH !== PRODUCTION_BRANCH) {
+    say("Skipping the optional /docs bundle in a Worker preview build; docs.yml validates and publishes the documentation separately.");
+    return;
+  }
   const path = env.PATH ?? "";
-  const python = run("python3", ["-c", "import sys, ensurepip, venv; sys.exit(sys.version_info < (3, 11))"], { cwd: outDir, env: { PATH: path } });
+  const python = run("python3", ["-c", "import sys; sys.exit(sys.version_info < (3, 11))"], { cwd: outDir, env: { PATH: path } });
   if (python.status !== 0) {
-    say("python3 3.11 or newer with venv was not found; deploying without the documentation under /docs.");
+    say("Python 3.11 or newer was not found; deploying without the documentation under /docs.");
     return;
   }
   const docs = run("sh", ["tools/docs-cloudflare.sh", "public"], { cwd: outDir, env: { PATH: path, HOME: env.HOME ?? "" } });

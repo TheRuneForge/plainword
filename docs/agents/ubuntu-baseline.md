@@ -4,7 +4,7 @@ This page is for coding agents and maintainers. Read it before you change a runn
 
 ## The rule
 
-- Every job on Linux runs on `ubuntu-latest`, which is Ubuntu 26.04 LTS (Resolute Raccoon, released April 2026). Do not write a fixed label such as `ubuntu-26.04`. The Docker image starts from `ubuntu:latest` pinned by digest, which is the same release.
+- Every GitHub Actions job on Linux runs on `ubuntu-latest`, which is Ubuntu 26.04 LTS (Resolute Raccoon, released April 2026). Do not write a fixed label such as `ubuntu-26.04`. The Docker image starts from `ubuntu:latest` pinned by digest, which is the same release.
 - Only APT packages provide the system toolchains (Node.js, npm, Python). Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions. JavaScript dependencies such as `wrangler` and `c8` are not system packages: they come from `package-lock.json` with `npm ci`.
 - A package a workflow or the Dockerfile installs is pinned to its major.minor series, written with a trailing wildcard and quoted: `'nodejs=22.22.*'`. The quotes keep the shell from expanding the `*`. The pin is in the `apt-get install` command and in the table below. A test (`test/apt-pins.test.js`) fails when a package is installed without such a pin.
 - The pin fixes the upstream series and leaves the Ubuntu revision free. apt installs the newest version that matches, so a revision published in `-updates` or `-security` (for example `3.14.4-1ubuntu0.2`) is taken without a change in the repository, in the same way as `unattended-upgrades` would take it on a server.
@@ -30,19 +30,19 @@ The series were read from the Ubuntu archive indexes (`dists/resolute`, `dists/r
 
 | Package | Pin | Release version | Component | Newest in updates | Installed by |
 |---|---|---|---|---|---|
-| `nodejs` | `22.22.*` | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `pages.yml`, `security.yml`, `Dockerfile` |
-| `npm` | `9.2.*` | `9.2.0~ds3-1` | universe | none | `ci.yml`, `security.yml`, `Dockerfile` |
-| `python3` | `3.14.*` | `3.14.3-0ubuntu2` | main | none | `pages.yml` |
-| `python3.14` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `pages.yml` |
-| `python3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `pages.yml` |
-| `libpython3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `pages.yml` |
-| `libpython3.14-stdlib` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `pages.yml` |
-| `python3-venv` | `3.14.*` | `3.14.3-0ubuntu2` | universe | none | `pages.yml` |
-| `python3.14-venv` | `3.14.*` | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `pages.yml` |
+| `nodejs` | `22.22.*` | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `docs.yml`, `Dockerfile` |
+| `npm` | `9.2.*` | `9.2.0~ds3-1` | universe | none | `ci.yml`, `Dockerfile` |
+| `python3` | `3.14.*` | `3.14.3-0ubuntu2` | main | none | `docs.yml` |
+| `python3.14` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `docs.yml` |
+| `python3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `docs.yml` |
+| `libpython3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `docs.yml` |
+| `libpython3.14-stdlib` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `docs.yml` |
+| `mkdocs` | `1.6.*` | `1.6.1+dfsg1-2` | universe | none | `docs.yml`, `tools/docs-cloudflare.sh` |
+| `mkdocs-material` | `9.6.*` | `9.6.4-1build1` | universe | none | `docs.yml`, `tools/docs-cloudflare.sh` |
 
-On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The `nodejs` and Python pins were also installed on `ubuntu-latest` by the Docs workflow, which runs on pull requests (it took `python3.14` 3.14.4-1ubuntu0.2, so the revision floats as intended). The `npm` pin runs in `ci.yml` and `security.yml` in the merge queue, and the Docker image build has not been run.
+On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The Python and MkDocs pins were installed on `ubuntu-latest` by the Docs workflow, which runs on documentation pull requests (it took `python3.14` 3.14.4-1ubuntu0.2, so the revision floats as intended). The `npm` pin runs in `ci.yml` and `Dockerfile`; the Docker image build has not been run.
 
-`python3` and `python3-venv` hold no program themselves: they depend on `python3.14` and `python3.14-venv`, which are pinned to the same series. The pin fixes the upstream series only; the Ubuntu revision on the end floats. `nodejs` holds its program itself.
+`python3` holds no program itself: it depends on `python3.14`, which is pinned to the same series. The pin fixes the upstream series only; the Ubuntu revision on the end floats. `nodejs` holds its program itself.
 
 ## The container image
 
@@ -76,6 +76,6 @@ So within a release the upstream version of these packages does not change. What
 
 ## Changing a version
 
-- **Within 26.04.** The pins do not change. A new upstream series inside a release is rare, and Ubuntu does not publish new features in `-updates` (see "How Ubuntu changes a release"). If one arrives, change the series in every `apt-get install` command that names the package and in the table above, in the same pull request. Packages that Ubuntu builds together are changed together: the whole `python3.14` family (`python3.14`, `python3.14-minimal`, `libpython3.14-minimal`, `libpython3.14-stdlib`, `python3.14-venv`) takes the same series; a pin on only one of them makes `apt-get install` fail.
+- **Within 26.04.** The pins do not change. A new upstream series inside a release is rare, and Ubuntu does not publish new features in `-updates` (see "How Ubuntu changes a release"). If one arrives, change the series in every `apt-get install` command that names the package and in the table above, in the same pull request. Packages that Ubuntu builds together are changed together: the installed `python3.14` package family (`python3.14`, `python3.14-minimal`, `libpython3.14-minimal`, `libpython3.14-stdlib`) takes the same series; a pin on only one of them makes `apt-get install` fail.
 - **A new release.** When GitHub moves `ubuntu-latest` to the next LTS, the pinned series may not exist there and `apt-get install` fails. That failure is the signal. Look up the series in the new release (`https://packages.ubuntu.com/<release>/<package>`, or `apt-cache policy <package>` on a machine with that release), change the pins and this page. The Docker build fails the same way when its digest moves to a release without the pinned series.
 - `test/apt-pins.test.js` checks the form of the pins, not whether the series exists in the archive.

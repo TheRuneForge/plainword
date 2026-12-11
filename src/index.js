@@ -100,7 +100,7 @@ function decorateHtml(response, { seo = null, scriptNonce = null } = {}) {
 
   const rewriter = new HTMLRewriter();
 
-  // The documentation site under /docs (built by Zensical) has a few small
+  // The documentation site under /docs (built by MkDocs) has a few small
   // inline scripts; they get the response's CSP nonce so they may run.
   if (scriptNonce) {
     rewriter.on("script:not([src])", {

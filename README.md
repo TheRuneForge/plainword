@@ -173,10 +173,9 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | the merge queue | `npm ci`, `npm run test:coverage` (the tests under c8; the coverage is uploaded as Cobertura to GitHub Code Quality), a dry run of `tools/deploy.sh` and `tools/check-addresses.mjs` |
-| `pages.yml` | pull requests, `main` | assembles the documentation with `tools/docs-site.mjs`, builds it with Zensical (`--strict`) and publishes it to GitHub Pages from `main` |
-| `security.yml` | the merge queue, weekly | Semgrep and Trivy (filesystem scan) with SARIF upload to code scanning; pull requests from forks upload no SARIF and get a text summary in the job log instead |
+| `ci.yml` | pull requests targeting `dev`, excluding Markdown- and docs-only changes | Runs npm tests and coverage, dry-runs deployment, and checks addresses |
+| `docs.yml` | documentation pull requests targeting `dev` or `main`; documentation-input pushes to `main` | Builds the documentation with MkDocs from Ubuntu APT and publishes it to GitHub Pages from `main` |
 
-Actions are pinned by commit SHA. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js and Python come from APT packages pinned to major.minor; the rule is in `docs/agents/ubuntu-baseline.md`. Merging goes through GitHub's native merge queue. Labels, assignees, security alerts and the dependency tools are described in `docs/agents/repository-automation.md`.
+Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js and Python come from APT packages pinned to major.minor; the rule is in `docs/agents/ubuntu-baseline.md`. Merging uses GitHub auto-merge with squash; there is no merge queue. A PR needs a current-head CodeRabbit review, required checks and approvals. Dependabot and repository rules are described in `docs/agents/repository-automation.md`.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
