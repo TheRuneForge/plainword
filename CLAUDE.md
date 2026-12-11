@@ -10,4 +10,4 @@ A review finding or a CI failure is a symptom. Before pushing a fix:
 4. Run the full test suite, then push once with everything fixed. Do not push a fix to see whether the reviewer or CI accepts it.
 5. A fix is not done until CI is green and no review thread is open. Do not dismiss a code scanning alert or resolve a security finding to get there.
 
-Never merge a pull request until it is up to date with `main`, CI is green and no review has open findings. One pull request at a time.
+Feature and maintenance PRs target `dev`; promotion from `dev` to `main` is owner-controlled. Keep a PR in Draft while work is in progress. Once it is final, mark it Ready for review and enable auto-merge with squash (`gh pr merge --auto --squash`). Do this for every PR, including those that still need the owner's review. GitHub waits for all required checks and approvals; never bypass them. Do not manually merge, add a merge queue, or push directly to `dev` or `main`. GitHub automatically deletes merged PR branches. If a defect is found after merge, open a new corrective PR rather than rewriting shared history. Work on one PR at a time.
