@@ -14,7 +14,7 @@ const TOKEN = "tok_abcdefghijklmnopqrstuvwxyz0123456789";
 const ACCOUNT = "a".repeat(32);
 const UUID = "11111111-2222-3333-4444-555555555555";
 
-function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "", workerBindings, settingsStatus = 200 } = {}) {
+function harness(t, { databases = [], env = {}, failCreate, failList, listStatus = 200, migrationStatus = 0, wranglerOutput = "", workerBindings, settingsStatus = 200, pythonStatus = 0 } = {}) {
   const outDir = mkdtempSync(join(tmpdir(), "setup-test-"));
   // The Wrangler redirect goes to a directory of its own, never into the working copy.
   const redirectRoot = mkdtempSync(join(tmpdir(), "setup-redirect-"));
@@ -57,6 +57,7 @@ function harness(t, { databases = [], env = {}, failCreate, failList, listStatus
   const run = (command, args, options) => {
     if (command === "node") return spawnSync(command, args, { ...options, encoding: "utf8" });
     calls.push({ command, args, cwd: options.cwd, env: options.env });
+    if (command === "python3") return { status: pythonStatus, stdout: "", stderr: "" };
     if (args.includes("migrations")) return { status: migrationStatus, stdout: wranglerOutput, stderr: "" };
     return { status: 0, stdout: "", stderr: "" };
   };
@@ -261,8 +262,16 @@ test("the documentation step runs when python3 is new enough and is skipped othe
   await h.go("--workers-build", { SKIP_DOCS: "" });
   assert.deepEqual(h.calls.map((c) => c.command), ["python3", "sh", "npx"]);
   assert.deepEqual(h.calls[1].args, ["tools/docs-cloudflare.sh", "public"]);
+  assert.equal(h.calls[0].args[1], "import sys, ensurepip, venv; sys.exit(sys.version_info < (3, 11, 5))");
   assert.equal(h.calls[1].env.CLOUDFLARE_API_TOKEN, undefined, "the docs build never sees the token");
   assert.equal(h.calls[0].env.CLOUDFLARE_API_TOKEN, undefined);
+});
+
+test("the optional docs bundle is skipped when Python lacks the required version, venv or ensurepip", async (t) => {
+  const h = harness(t, { databases: [{ name: "plainword", uuid: UUID }], pythonStatus: 1 });
+  await h.go("--workers-build", { SKIP_DOCS: "" });
+  assert.deepEqual(h.calls.map((c) => c.command), ["python3", "npx"]);
+  assert.match(h.lines.join("\n"), /Python 3\.11\.5 or newer with venv and ensurepip was not found/);
 });
 
 test("the deploy command in the README is the one this script is built for", () => {
