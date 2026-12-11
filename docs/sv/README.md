@@ -173,10 +173,9 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
-| `ci.yml` | merge queue | `npm ci`, `npm run test:coverage` (testerna med c8; täckningen laddas upp som Cobertura till GitHub Code Quality), torrkörning av `tools/deploy.sh` och `tools/check-addresses.mjs` |
-| `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
-| `security.yml` | merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
+| `ci.yml` | pull requests mot `dev`, utom Markdown- och docs-only-ändringar | Kör npm-tester och täckning, torrkör driftsättning och kontrollerar adresser |
+| `docs.yml` | dokumentations-PR:ar mot `dev` eller `main`; dokumentationspushar till `main` | Bygger dokumentationen med MkDocs från Ubuntus APT-arkiv och publicerar den på GitHub Pages från `main` |
 
-Åtgärderna är fästa vid commit-SHA. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js och Python kommer från APT-paket som är pinnade till major.minor; regeln finns i `docs/agents/ubuntu-baseline.md`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+Action-versioner och upplösta commit-SHA:er dokumenteras i `.github/workflows/actions.lock`. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js och Python kommer från APT-paket som är pinnade till major.minor; regeln finns i `docs/agents/ubuntu-baseline.md`. Merge sker med GitHubs auto-merge och squash; ingen merge-kö används. En PR kräver en CodeRabbit-granskning av aktuell head, obligatoriska kontroller och godkännanden. Dependabot och repots regler beskrivs i `docs/agents/repository-automation.md`.
 
 English: see [README.md](../../README.md).

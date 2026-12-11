@@ -6,7 +6,7 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "..");
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
-const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f));
+const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f) || f === "tools/docs-cloudflare.sh");
 
 // Every package named in an `apt` or `apt-get` install command, as written.
 function installed(text) {
@@ -29,18 +29,8 @@ function installed(text) {
 // What each file installs. A new install in another file fails the test until it is listed here.
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
-  ".github/workflows/security.yml": ["nodejs", "npm"],
-  ".github/workflows/pr-ci.yml": ["nodejs", "npm"],
-  ".github/workflows/pages.yml": [
-    "libpython3.14-minimal",
-    "libpython3.14-stdlib",
-    "nodejs",
-    "python3",
-    "python3-venv",
-    "python3.14",
-    "python3.14-minimal",
-    "python3.14-venv",
-  ],
+  ".github/workflows/docs.yml": ["mkdocs", "mkdocs-material", "nodejs"],
+  "tools/docs-cloudflare.sh": ["mkdocs", "mkdocs-material"],
   Dockerfile: ["ca-certificates", "nodejs", "npm"],
 };
 
@@ -53,10 +43,21 @@ test("the files that install APT packages are the ones listed here, with exactly
   assert.deepEqual(found, Object.fromEntries(Object.entries(EXPECTED).map(([f, n]) => [f, [...n].sort()])));
 });
 
-test("APT package installs do not pin versions", () => {
+test("APT toolchains use the documented major.minor pins", () => {
+  const pins = {
+    nodejs: "22.22.*",
+    npm: "9.2.*",
+    mkdocs: "1.6.*",
+    "mkdocs-material": "9.6.*",
+  };
   for (const file of files) {
-    for (const { name, version } of installed(readFileSync(join(root, file), "utf8"))) {
-      assert.equal(version, "", `${file}: ${name} must not be version-pinned`);
+    for (const { name, version, quoted } of installed(readFileSync(join(root, file), "utf8"))) {
+      if (name in pins) {
+        assert.equal(version, pins[name], file + ": " + name + " must use its documented major.minor pin");
+        assert.equal(quoted, false, file + ": " + name + " pin must not be quoted");
+      } else {
+        assert.equal(version, "", file + ": " + name + " is not a version-pinned toolchain");
+      }
     }
   }
 });

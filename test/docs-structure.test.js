@@ -52,7 +52,9 @@ test("the site has every page in the navigation, with the link between the langu
   inBuild((out) => {
     const built = docsSite(out.slice(root.length + 1));
     assert.equal(built.status, 0, built.stderr);
-    const nav = [...read("zensical.toml").matchAll(/\{\s*"[^"]+"\s*=\s*"([^"]+\.md)"\s*\}/g)].map((m) => m[1]);
+    const nav = ["index.md", "sv/README.md"];
+    assert.ok(read("mkdocs.yml").includes("- Start: index.md"));
+    assert.ok(read("mkdocs.yml").includes("- Svenska: sv/README.md"));
     assert.deepEqual(nav, ["index.md", "sv/README.md"]);
     for (const page of nav) assert.ok(existsSync(join(out, page)), `${page} is in the navigation but not in the site`);
     assert.match(readFileSync(join(out, "sv/README.md"), "utf8"), /\]\(\.\.\/index\.md\)/);

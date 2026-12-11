@@ -1,0 +1,17 @@
+site_name: Plainword
+site_description: A Swedish plain-language reference that compares everyday and official or legal use of terms.
+repo_url: https://github.com/TheRuneForge/plainword
+docs_dir: site-docs
+site_dir: site
+nav:
+  - Start: index.md
+  - Svenska: sv/README.md
+theme:
+  name: material
+  language: en
+  font: false
+  features:
+    - content.code.copy
+    - navigation.footer
+    - navigation.top
+    - search.highlight

@@ -6,9 +6,8 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
-      - 'requirements-docs.txt'
+      - 'mkdocs.yml'
       - 'tools/docs-site.mjs'
-      - 'zensical.toml'
   workflow_dispatch:
 
 permissions:
@@ -35,8 +34,8 @@ jobs:
       - run: |
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends \
-            'nodejs' \
-            'npm'
+            nodejs=22.22.* \
+            npm=9.2.*
           echo /usr/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run test:coverage

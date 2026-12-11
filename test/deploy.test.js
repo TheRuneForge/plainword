@@ -71,7 +71,7 @@ test("applies migrations and deploys a filled-in temporary copy, then removes it
 });
 
 test("the documentation build is skipped when python3 is older than 3.11", () => {
-  // Succeeds for a bare "import ensurepip, venv" check and fails once a version test is added.
+  // The stub fails the Python version check, so the optional docs build is skipped.
   const python3 = '#!/bin/sh\ncase "$*" in *version_info*) exit 1 ;; *) exit 0 ;; esac\n';
   const run = deploy(["cloudflare.example.env", "--dry-run"], { SKIP_DOCS: "" }, { python3 });
   assert.equal(run.status, 0, run.stderr);
