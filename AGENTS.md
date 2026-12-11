@@ -44,13 +44,15 @@ yourself while the pull request is a draft.
 
 1. Open each change as a draft pull request. A draft is the active work state.
 2. While it is a draft, inspect the complete change and run relevant local tests, linters, code review and security review. Fix all findings before marking it ready. Batch related fixes; prefer one coherent commit and one push. Do not use CI or review bots as debugging environments.
-3. When the change is final, mark the PR **Ready for review** and enable auto-merge with squash (`gh pr merge --auto --squash`) in the same step. This applies to every PR, whether owner review is required or not. Auto-merge is allowed repository-wide but is opt-in per PR, so explicitly enable it. GitHub must wait for every required check and approval. Never bypass or weaken them. Leave auto-merge enabled while a required human approval is pending.
-4. Never push to a Ready PR. If a correction is needed before merge, disable auto-merge, convert it back to draft, batch the fix, run local checks, then mark it ready and re-enable auto-merge.
-5. Work unrelated to an open PR goes in a new draft PR.
-6. A PR gets at most two fix rounds. If it is still wrong after the second, convert it back to draft, run a full code and security review, and reconsider the implementation; rewrite it on a new branch if necessary. Do not use GitHub CI as a debugging environment.
-7. Feature and maintenance PRs target `dev`; never push directly to `dev` or `main`. Promotion from `dev` to `main` is owner-controlled; agents do not create or merge that promotion.
-8. Do not manually merge PRs or use merge/rebase commits. Use GitHub auto-merge with squash. There is no merge queue; do not add one or add `merge_group` triggers unless the owner explicitly asks.
-9. GitHub automatically deletes merged PR branches. If a defect is found after merge, fix it with a new corrective PR. Never rewrite or force-push shared branch history, and never treat a merge to `main` as irreversible.
+3. When the change is final, mark the PR Ready for review. This triggers CodeRabbit's first review; do not enable auto-merge yet.
+4. Verify that CodeRabbit has completed a real review of the current PR head. A SKIPPED result, Review rate limited check, or green status without a completed review is not a review and must not be treated as approval. If rate-limited, check availability with @coderabbitai rate limit, wait for the rolling allowance to replenish, then trigger one review with @coderabbitai review. Do not repeatedly trigger reviews or push commits to consume the allowance. If the PR changes after review, obtain a fresh review of the new head.
+5. Resolve or explicitly assess the review findings. Only after the review is complete and its findings are addressed, enable auto-merge with squash (gh pr merge --auto --squash). This applies to every PR, whether owner review is required or not. GitHub waits for the remaining required checks and approvals. Never bypass or weaken them. Keep auto-merge disabled while the CodeRabbit review is pending.
+6. If a correction is needed before merge, disable auto-merge if enabled, convert the PR back to draft, batch the fix, run local checks, then mark it ready and obtain a fresh CodeRabbit review before enabling auto-merge again.
+7. Work unrelated to an open PR goes in a new draft PR.
+8. A PR gets at most two fix rounds. If it is still wrong after the second, convert it back to draft, run a full code and security review, and reconsider the implementation; rewrite it on a new branch if necessary. Do not use GitHub CI as a debugging environment.
+9. Feature and maintenance PRs target dev; never push directly to dev or main. Promotion from dev to main is owner-controlled; agents do not create or merge that promotion.
+10. Do not manually merge PRs or use merge/rebase commits. Use GitHub auto-merge with squash. There is no merge queue; do not add one or add merge_group triggers unless the owner explicitly asks.
+11. GitHub automatically deletes merged PR branches. If a defect is found after merge, fix it with a new corrective PR. Never rewrite or force-push shared branch history, and never treat a merge to main as irreversible.
 
 ## Findings
 
