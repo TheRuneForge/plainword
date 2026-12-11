@@ -31,23 +31,15 @@ CodeRabbit is a review-completion gate in the PR process, not a required GitHub 
 
 The included review allowance is per developer identity and refills over a rolling window, not as a full reset at the top of each hour. To inspect availability without starting a review, comment @coderabbitai rate limit. When capacity is available, @coderabbitai review requests one review of the current PR head. If the allowance is exhausted, wait; do not enable auto-merge while waiting.
 
-Recommended hosted GitHub Cloud V3 review controls, when configured in the repository's CodeRabbit settings:
+CodeRabbit Configuration V3
 
-~~~yaml
-version: 3
-reviews:
-  auto_review:
-    enabled: true
-    drafts: false
-    incremental_review: false
-    base_branches:
-      - dev
-  behavior:
-    status:
-      progress_updates: true
-~~~
+Do not copy a V2 YAML example and merely add `version: 3`. V3 changes the configuration layout and canonical field names; unknown or retired keys are rejected rather than translated. V3 custom pre-merge checks and path instructions are maintained as Markdown files under `.coderabbit/`, while the repository opts in through its primary `.coderabbit.yaml` or `.coderabbit.config.ts`. Migrate each repository using CodeRabbit's current V3 migration guidance and validate the effective configuration before relying on it. Do not introduce a repository configuration file solely to control the review quota: quota continuation is an organization-level billing setting, not a V3 repository YAML option.
 
-This starts the automatic review when a draft becomes ready, limits repeated review events from incremental pushes, and retains progress reporting. V3 uses incremental_review (not the V2 key auto_incremental_review). Progress reporting is informational: it does not turn skipped or rate-limited reviews into failing checks. The actual review must still be verified before auto-merge.
+For the current review workflow, keep automatic review enabled for non-draft PRs, disable incremental review on every push if that control is available in the repository's current V3 settings, and exclude drafts. The intent is one review when a PR is ready, not repeated reviews while work is being pushed. Confirm the effective settings with `@coderabbitai configuration`.
+
+The included allowance is per developer and rolling. Essentials normally refills at five reviews per hour, but adaptive fair-use limits can reduce that to four, three, two, or one per hour based on recent seven-day activity. Check `@coderabbitai rate limit` before triggering a review. For exact continuation and billing behavior, see CodeRabbit's [review rate limits](https://docs.coderabbit.ai/management/rate-limits.md) and [usage-based reviews](https://docs.coderabbit.ai/management/usage-based-addon.md) documentation.
+
+Progress reporting is informational: it does not turn skipped or rate-limited reviews into failing checks. The actual review must still be verified before auto-merge.
 
 ### Process diagram
 
