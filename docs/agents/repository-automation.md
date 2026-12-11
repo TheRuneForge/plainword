@@ -59,7 +59,7 @@ flowchart TD
     I --> F
     G -- No --> J[Investigate missing or skipped review]
     J --> F
-    F -- Yes --> K{Actionable findings remain?}
+    F -- Yes --> K{Do findings require a new commit?}
     K -- Yes --> X[Return to Draft; fix and validate locally]
     X --> D
     K -- No --> L[Enable auto-merge with squash]
