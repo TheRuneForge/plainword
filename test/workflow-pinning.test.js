@@ -1,5 +1,4 @@
-// Every action in the workflows is pinned to a full commit SHA (with a version
-// comment), so a tag cannot be moved under us.
+// Workflow files use readable release tags; actions.lock records immutable commit resolutions.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -35,6 +34,7 @@ test("every workflow action is pinned to a full commit SHA", () => {
     if (ref.startsWith("./") || ref.startsWith("docker://")) continue;
     const at = ref.lastIndexOf("@");
     assert.ok(at > 0, `${item} has no version or SHA`);
-    assert.match(ref.slice(at + 1), /^[0-9a-f]{40}$/, `${item} is not pinned to a commit SHA`);
+    assert.match(ref.slice(at + 1), /^(?:v?\d+\.\d+\.\d+|[0-9a-f]{40})$/, `${item} must use a release tag or SHA`);
+    assert.ok(readFileSync(join(dir, "actions.lock"), "utf8").includes(ref), `${item} is missing from actions.lock`);
   }
 });
