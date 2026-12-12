@@ -11,7 +11,7 @@
 // README.md, and the other pages of the copy keep the file names of the English ones.
 // Links between those files are rewritten to the pages they become, and links
 // to anything else in the repo point to the file on GitHub, so every link works
-// on the site and in the wiki. The repo address is repo_url in mkdocs.yml,
+// on the site and in the wiki. The repo address is repo_url in zensical.toml,
 // and the page titles and their order come from nav there.
 //
 // The wiki is a one-way mirror: its pages are flat (Home, Docker and one page
@@ -120,29 +120,14 @@ const protectedRoots = [
 if (protectedRoots.some((path) => out === path || isWithin(out, path) || isWithin(path, out))) {
   throw new Error("output directory must not overlap source directories");
 }
-const config = readFileSync("mkdocs.yml", "utf8");
-const repoUrl = config.match(/^repo_url:\s*(\S+)\s*$/m)?.[1];
-if (!repoUrl) throw new Error("repo_url is missing in mkdocs.yml");
+const config = readFileSync("zensical.toml", "utf8");
+const repoUrl = config.match(/^repo_url\s*=\s*"([^"]+)"/m)?.[1];
+if (!repoUrl) throw new Error("repo_url is missing in zensical.toml");
 
 // Site path -> title, from the simple top-level MkDocs nav list.
-const titles = new Map();
-let inNav = false;
-for (const line of config.split("\n")) {
-  if (!inNav) {
-    if (line.trim() === "nav:") inNav = true;
-    continue;
-  }
-  if (line.trim() === "") continue;
-  if (!line.startsWith(" ") && !line.startsWith("\t")) break;
-  const item = line.trimStart();
-  if (!item.startsWith("-")) continue;
-  const separator = item.indexOf(":");
-  if (separator < 0) continue;
-  const title = item.slice(1, separator).trim();
-  const file = item.slice(separator + 1).trim();
-  if (!title || !file.endsWith(".md") || file.includes(" ") || file.includes("\t") || file.includes("#")) continue;
-  titles.set(file, title);
-}
+const titles = new Map(
+  [...config.matchAll(/\{\s*"([^"]+)"\s*=\s*"([^"]+\.md)"\s*\}/g)].map(([, t, f]) => [f, t]),
+);
 titles.set("index.md", "Home");
 
 // Repo path -> path on the site.
