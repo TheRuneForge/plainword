@@ -174,7 +174,7 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
 | `ci.yml` | pull requests mot `dev`, utom Markdown- och docs-only-ändringar | Kör npm-tester och täckning, torrkör driftsättning och kontrollerar adresser |
-| `docs.yml` | dokumentations-PR:ar mot `dev` eller `main`; dokumentationspushar till `main` | Bygger dokumentationen med Zensical i en separat Python-miljö och publicerar den på GitHub Pages från `main` |
+| `Zensical.yml` | dokumentations-PR:ar mot `dev` eller `main`; dokumentationspushar till `main` | Bygger dokumentationen med Zensical i en separat Python-miljö och publicerar den på GitHub Pages från `main` |
 
 Action-versioner och upplösta commit-SHA:er dokumenteras i `.github/workflows/actions.lock`. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js och Python kommer från APT-paket som är pinnade till major.minor; regeln finns i `docs/agents/ubuntu-baseline.md`. Merge sker med GitHubs auto-merge och squash; ingen merge-kö används. En PR kräver en CodeRabbit-granskning av aktuell head, obligatoriska kontroller och godkännanden. Dependabot och repots regler beskrivs i `docs/agents/repository-automation.md`.
 

@@ -15,7 +15,7 @@ This page describes the automation currently enabled in this repository.
 ## Workflows
 
 - `.github/workflows/ci.yml` runs npm tests and coverage, a deployment dry run and the address check for pull requests targeting `dev`. Markdown- and `docs/`-only changes are excluded. Coverage upload is skipped for fork PRs.
-- `.github/workflows/docs.yml` builds the Zensical site for documentation pull requests targeting `dev` or `main`. Documentation-input pushes to `main` build and publish the site to GitHub Pages. Zensical is installed from pinned PyPI requirements into `.venv-docs`; Python and venv come from Ubuntu APT with major.minor pins.
+- `.github/workflows/Zensical.yml` builds the Zensical site for documentation pull requests targeting `dev` or `main`. Documentation-input pushes to `main` build and publish the site to GitHub Pages. Zensical is installed from pinned PyPI requirements into `.venv-docs`; Python and venv come from Ubuntu APT with major.minor pins.
 - `.github/workflows/release-please.yml` runs on pushes to `main` and creates or updates the release PR targeting `main`.
 - CodeQL remains on GitHub's default setup. This repository has no assignment, labeler, security-alert-issue or additional security workflow. Labels and assignees are managed manually; monitor alerts in the GitHub Security tab and notifications.
 

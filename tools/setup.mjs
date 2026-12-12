@@ -258,7 +258,7 @@ export function checkRenderedBindings(outDir, database) {
 // The optional documentation under /docs needs Python 3.11.5+ with venv and ensurepip.
 function buildDocs({ run, say, root, outDir, env }) {
   if (env.WORKERS_CI && env.WORKERS_CI_BRANCH && env.WORKERS_CI_BRANCH !== PRODUCTION_BRANCH) {
-    say("Skipping the optional /docs bundle in a Worker preview build; docs.yml validates and publishes the documentation separately.");
+    say("Skipping the optional /docs bundle in a Worker preview build; Zensical.yml validates and publishes the documentation separately.");
     return;
   }
   const path = env.PATH ?? "";

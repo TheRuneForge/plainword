@@ -3,13 +3,13 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/ci.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/upload-code-coverage@v1.4.4'
-    '.github/workflows/docs.yml':
+    '.github/workflows/Zensical.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.0'
+    '.github/workflows/ci.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/upload-code-coverage@v1.4.4'
     '.github/workflows/release-please.yml':
         - 'googleapis/release-please-action@v5.0.0'
 dependencies:
