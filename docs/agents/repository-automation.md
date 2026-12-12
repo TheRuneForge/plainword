@@ -1,45 +1,33 @@
 # Repository automation
 
-What the repository does by itself, and what it needs from the owner. Read this before changing a label, an assignee rule, the alert issues, the merge process or a dependency tool.
+This page describes the automation currently enabled in this repository.
 
-## Merging
+## Branches and pull requests
 
-- When a pull request is ready, enable auto-merge on it (`gh pr merge --auto --squash`). The queue updates the branch against `main`, runs the checks on the merge group and merges when everything is green.
-- A pull request that changes `.github/workflows/`, the scripts they run in `.github/scripts/` or `.github/CODEOWNERS` itself needs a review by the owner named in `.github/CODEOWNERS`. Nothing else is covered, so other changes need no code-owner review.
-- The ruleset lives in the repository settings, not in a file. A workflow that gates a merge must also trigger on `merge_group`, or the queue never sees its result.
+- Feature and maintenance pull requests target `main`. There is no intermediate `dev` branch.
+- Never push directly to `main`. GitHub rulesets determine the required checks and Code Owner reviews; there is no blanket approval requirement for every PR.
+- Keep active work in a Draft PR. Local tests and review happen while it is Draft. Mark it Ready for review only when the change is complete.
+- CI runs for non-Draft pull requests targeting `main`. Markdown- and documentation-only changes are excluded from application CI; documentation PRs are built by Zensical.
+- Require a completed CodeRabbit review of the exact current PR head. A skipped check, rate-limit response or green status without a submitted review is not a review. If automatic review does not start, use the Trigger review checkbox or comment `@coderabbitai review`; verify that the review commit SHA equals the current head.
+- The repository `.coderabbit.yaml` preserves organization settings and extends automatic review to PRs targeting all branches.
+- If findings need a change, return the PR to Draft and fix all open findings in one coherent signed commit and one push. Obtain a fresh current-head review after the fix.
+- Before enabling auto-merge, obtain `REVIEWED_HEAD_SHA` from the `commit_id` of the latest completed review by `coderabbitai[bot]` using `gh api repos/OWNER/REPO/pulls/PR_NUMBER/reviews --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | .commit_id' | tail -n 1`. Obtain the current head with `gh pr view PR_NUMBER --json headRefOid --jq .headRefOid`. Stop if the reviewed SHA is empty or differs from the current head.
+- Enable squash auto-merge with `gh pr merge --auto --squash --match-head-commit "$REVIEWED_HEAD_SHA"` only after findings are resolved or assessed and required checks are green. Freeze the PR head after enabling auto-merge. If a new commit appears, disable auto-merge immediately and repeat the review gate. GitHub enforces configured Code Owner reviews. Do not use paid review credits.
+- There is no merge queue. Do not add a queue or `merge_group` triggers. Do not manually merge PRs or create merge/rebase commits.
 
-## Labels
+## Workflows
 
-`.github/workflows/labeler.yml` runs on every pull request from the same repository.
+- `.github/workflows/ci.yml` runs npm tests and coverage, a deployment dry run and the address check for non-Draft pull requests targeting `main`. Markdown- and `docs/`-only changes are excluded. Coverage upload is skipped for fork PRs.
+- `.github/workflows/Zensical.yml` builds the Zensical site for documentation pull requests targeting `main`. Documentation-input pushes to `main` build and publish the site to GitHub Pages. Zensical is installed from pinned PyPI requirements into `.venv-docs`; Python and venv come from Ubuntu APT without version pins.
+- `.github/workflows/release-please.yml` runs on pushes to `main` and creates or updates the release PR targeting `main`.
+- CodeQL remains on GitHub's default setup. This repository has no assignment, labeler, security-alert-issue or additional security workflow. Labels and assignees are managed manually; monitor alerts in the GitHub Security tab and notifications.
 
-- Path labels come from `.github/labeler.yml` (`actions/labeler` with `sync-labels`), so a label disappears when its files leave the pull request.
-- Title labels come from the Conventional Commit prefix: `feat` gives `enhancement`, `fix` gives `bug`, `docs` gives `documentation`, `security` gives `security`, `deps` gives `dependencies`, and a `!` gives `breaking`. They are reconciled on every run, and labels that are not managed by the title are never removed.
-- Pull requests from forks and from Dependabot are skipped: they get a read-only token, and `pull_request_target` is switched off on purpose. A maintainer labels those by hand.
+## Dependencies and action locking
 
-## Assignees
+Dependabot updates GitHub Actions, npm packages, Docker images, Docker Compose images and Python requirements weekly, with a seven-day cooldown. It groups minor and patch updates, labels dependency PRs, assigns the owner and uses the `chore(deps)` commit prefix. Dependabot does not enable auto-merge.
 
-`.github/workflows/assign.yml` assigns new pull requests and issues. It reads `.github/CODEOWNERS` from the target branch, assigns the owners of the changed files (last matching rule wins), falls back to every listed owner, and adds the author when the author is a person. An item that already has an assignee is left alone. The same skip rules as for labels apply.
-
-## Security alert issues
-
-`.github/workflows/security-alert-issues.yml` runs every six hours and on demand. It turns Dependabot, code scanning and secret scanning alerts into issues labelled `security-alert`, the alert kind and `severity:<level>`, reopens an issue whose alert comes back, and closes the issue (as completed) when its alert is fixed or dismissed. Every alert issue is assigned to the code owners from `.github/CODEOWNERS` and to the accounts that open the fixing pull requests: the logins in the repository variable `ALERT_WORKERS`. When the variable is not set, only the code owners are assigned. An open issue that lacks one of them gets it on the next run, and nobody is removed.
-
-The default `GITHUB_TOKEN` cannot read alerts, so the workflow uses a GitHub App:
-
-- Repository variable `ALERTS_APP_CLIENT_ID` and secret `ALERTS_APP_PRIVATE_KEY`.
-- App permissions, read only: Dependabot alerts, code scanning alerts and secret scanning alerts.
-
-Public repositories keep details out of the issue: a Dependabot issue carries only the alert number and severity, and secret scanning alerts are not turned into issues at all. Read those in the Security tab.
-
-## Dependencies
-
-Dependabot (`.github/dependabot.yml`) is the only dependency tool. It updates the workflow actions, the npm packages, the Docker base image digest and compose images, and the Python requirements. It runs weekly, waits 7 days after a release (cooldown), groups minor and patch updates, labels the pull requests `dependencies`, assigns the owner and titles them `chore(deps)`. Toolchains (Node, Python) come from the Ubuntu archive and are not touched by Dependabot. Dependabot cannot enable auto-merge here (that needs `pull_request_target`, which is switched off), so its pull requests go through the queue like any other.
+Workflow action references use readable release tags. Their immutable commit resolutions are recorded in `.github/workflows/actions.lock`. Generate or refresh the file with `gh actions-lock`; do not edit it by hand. Tests verify the exact dependency key and commit resolution for every external action.
 
 ## Code coverage
 
-`ci.yml` runs the tests with `npm run test:coverage` (c8) and uploads `coverage/cobertura-coverage.xml` to GitHub Code Quality with `actions/upload-code-coverage` (label `code-coverage/c8`). The job has `code-quality: write`, and the upload is skipped for pull requests from forks, which get a read-only token. A bot comments the coverage on each pull request. The "Restrict code coverage" rule is not on: it would have to be set in the ruleset, together with the `test` job as a required status check.
-
-## Workflow pins
-
-Every action is pinned by commit SHA with the version in a comment.
-
+`ci.yml` uploads the Cobertura report from `npm run test:coverage` to GitHub Code Quality. Coverage comments apply only to pull requests targeting `main` that are not documentation-only. Fork PRs receive a read-only token, so the upload is skipped. The Restrict code coverage rule is not enabled; it would need to be configured in the ruleset with the relevant job as a required check.

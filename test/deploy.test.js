@@ -70,12 +70,12 @@ test("applies migrations and deploys a filled-in temporary copy, then removes it
   assert.ok(!existsSync(run.cwd), "the copy must be removed afterwards");
 });
 
-test("the documentation build is skipped when python3 is older than 3.11", () => {
-  // Succeeds for a bare "import ensurepip, venv" check and fails once a version test is added.
+test("the documentation build is skipped when Python lacks 3.11.5, venv or ensurepip", () => {
+  // The stub fails the Python version check, so the optional docs build is skipped.
   const python3 = '#!/bin/sh\ncase "$*" in *version_info*) exit 1 ;; *) exit 0 ;; esac\n';
   const run = deploy(["cloudflare.example.env", "--dry-run"], { SKIP_DOCS: "" }, { python3 });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stderr, /python3 3\.11 or newer with venv was not found/);
+  assert.match(run.stderr, /python3 3\.11\.5 or newer with venv and ensurepip was not found/);
   assert.deepEqual(run.commands, ["wrangler deploy --dry-run"]);
 });
 

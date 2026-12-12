@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Assembles the documentation from README.md, docker/README.md and docs/:
 //
-//   node tools/docs-site.mjs && zensical build    # the site, in site-docs/
+//   node tools/docs-site.mjs && .venv-docs/bin/zensical build    # the site, in site-docs/
 //   node tools/docs-site.mjs <dir>                # the site in another directory, for tests
 //   node tools/docs-site.mjs --wiki <dir>         # the GitHub wiki, in <dir>
 //
@@ -11,7 +11,7 @@
 // README.md, and the other pages of the copy keep the file names of the English ones.
 // Links between those files are rewritten to the pages they become, and links
 // to anything else in the repo point to the file on GitHub, so every link works
-// on the site and in the wiki. The repo address is repo_url in zensical.toml,
+// on the site and in the wiki. The repo address is repo_url in mkdocs.yml,
 // and the page titles and their order come from nav there.
 //
 // The wiki is a one-way mirror: its pages are flat (Home, Docker and one page
@@ -120,14 +120,29 @@ const protectedRoots = [
 if (protectedRoots.some((path) => out === path || isWithin(out, path) || isWithin(path, out))) {
   throw new Error("output directory must not overlap source directories");
 }
-const config = readFileSync("zensical.toml", "utf8");
-const repoUrl = config.match(/^repo_url\s*=\s*"([^"]+)"/m)?.[1];
-if (!repoUrl) throw new Error("repo_url is missing in zensical.toml");
+const config = readFileSync("mkdocs.yml", "utf8");
+const repoUrl = config.match(/^repo_url:\s*(\S+)\s*$/m)?.[1];
+if (!repoUrl) throw new Error("repo_url is missing in mkdocs.yml");
 
-// Site path -> title, from nav entries like { "Arkitektur" = "architecture.md" }.
-const titles = new Map(
-  [...config.matchAll(/\{\s*"([^"]+)"\s*=\s*"([^"]+\.md)"\s*\}/g)].map(([, t, f]) => [f, t]),
-);
+// Site path -> title, from the simple top-level MkDocs nav list.
+const titles = new Map();
+let inNav = false;
+for (const line of config.split("\n")) {
+  if (!inNav) {
+    if (line.trim() === "nav:") inNav = true;
+    continue;
+  }
+  if (line.trim() === "") continue;
+  if (!line.startsWith(" ") && !line.startsWith("\t")) break;
+  const item = line.trimStart();
+  if (!item.startsWith("-")) continue;
+  const separator = item.indexOf(":");
+  if (separator < 0) continue;
+  const title = item.slice(1, separator).trim();
+  const file = item.slice(separator + 1).trim();
+  if (!title || !file.endsWith(".md") || file.includes(" ") || file.includes("\t") || file.includes("#")) continue;
+  titles.set(file, title);
+}
 titles.set("index.md", "Home");
 
 // Repo path -> path on the site.
@@ -170,19 +185,27 @@ const link = (src, dst, target) => {
   return `${repoUrl}/blob/main/${resolved}${suffix}`;
 };
 
+const rewriteAsset = (src, dst, target) => {
+  if (/^(?:[a-z]+:|#|\/)/i.test(target)) return target;
+  const match = target.match(/^([^?#]*)([?#].*)?$/);
+  const path = posix.normalize(posix.join(posix.dirname(src), match[1]));
+  const page = pages.get(path);
+  return page ? posix.relative(posix.dirname(dst), page) + (match[2] ?? "") : target;
+};
 const rewrite = (src, dst, text) => {
   let fenced = false;
-  return text
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-      if (fenced) return line;
-      return line.replace(
-        /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g,
-        (_, open, target, close) => open + link(src, dst, target) + close,
-      );
-    })
-    .join("\n");
+  return text.split("\n").map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    if (fenced) return line;
+    const markdown = line.replace(/(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g, (_, open, target, close) => open + link(src, dst, target) + close);
+    return markdown.replace(/\b(src|srcset)\s*=\s*"(.*?)"/gi, (_, attr, value) => {
+      const rewritten = attr.toLowerCase() === "srcset" ? value.split(",").map((candidate) => {
+        const [url, ...descriptor] = candidate.trim().split(/\s+/);
+        return [rewriteAsset(src, dst, url), ...descriptor].join(" ");
+      }).join(", ") : rewriteAsset(src, dst, value);
+      return attr + "=\"" + rewritten + "\"";
+    });
+  }).join("\n");
 };
 
 rmSync(out, { recursive: true, force: true });

@@ -6,10 +6,7 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "..");
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
-const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f));
-
-// Packages that carry a date or hash as their version, not a major.minor series.
-const UNPINNED = new Set(["ca-certificates"]);
+const files = tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f) || /^\.github\/.*\.ya?ml$/.test(f) || f === "tools/docs-cloudflare.sh");
 
 // Every package named in an `apt` or `apt-get` install command, as written.
 function installed(text) {
@@ -32,19 +29,7 @@ function installed(text) {
 // What each file installs. A new install in another file fails the test until it is listed here.
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
-  ".github/workflows/security.yml": ["nodejs", "npm"],
-  ".github/workflows/pr-ci.yml": ["nodejs", "npm"],
-  ".github/workflows/pr-security.yml": ["nodejs", "npm"],
-  ".github/workflows/pages.yml": [
-    "libpython3.14-minimal",
-    "libpython3.14-stdlib",
-    "nodejs",
-    "python3",
-    "python3-venv",
-    "python3.14",
-    "python3.14-minimal",
-    "python3.14-venv",
-  ],
+  ".github/workflows/Zensical.yml": ["python3", "python3-venv", "nodejs"],
   Dockerfile: ["ca-certificates", "nodejs", "npm"],
 };
 
@@ -57,24 +42,27 @@ test("the files that install APT packages are the ones listed here, with exactly
   assert.deepEqual(found, Object.fromEntries(Object.entries(EXPECTED).map(([f, n]) => [f, [...n].sort()])));
 });
 
-test("every package installed with apt is pinned to major.minor with a quoted trailing wildcard", () => {
+test("APT packages are installed without version pins", () => {
   for (const file of files) {
-    for (const { name, version, quoted } of installed(readFileSync(join(root, file), "utf8"))) {
-      if (UNPINNED.has(name)) {
-        assert.equal(version, "", `${file}: ${name} must stay unpinned`);
-        continue;
-      }
-      assert.match(version, /^\d+\.\d+\.\*$/, `${file}: ${name}${version ? `=${version}` : ""} is not pinned as major.minor.*`);
-      assert.ok(quoted, `${file}: ${name} must be quoted, or the shell may expand the *`);
+    for (const { name, version } of installed(readFileSync(join(root, file), "utf8"))) {
+      assert.equal(version, "", file + ": " + name + " must follow the Ubuntu archive");
+    }
+  }
+});
+
+test("Node.js and npm are installed without version pins", () => {
+  for (const file of files) {
+    for (const { name, version } of installed(readFileSync(join(root, file), "utf8"))) {
+      if (name === "nodejs" || name === "npm") assert.equal(version, "", file + ": " + name + " must float with Ubuntu APT");
     }
   }
 });
 
 test("a pin that is not major.minor, unquoted or missing is recognised as such", () => {
-  const bad = installed("sudo apt install -y jq 7zip nodejs=22.22.1-1 npm=9.2.* 'python3=3.14.*'");
+  const bad = installed("sudo apt install -y jq=1.2.1 7zip 'python3=3.14.*'");
   assert.deepEqual(
     bad.map((p) => [p.name, p.version, p.quoted]),
-    [["jq", "", false], ["7zip", "", false], ["nodejs", "22.22.1-1", false], ["npm", "9.2.*", false], ["python3", "3.14.*", true]],
+    [["jq", "1.2.1", false], ["7zip", "", false], ["python3", "3.14.*", true]],
   );
   assert.deepEqual(installed("apt-get -o Acquire::Retries=3 install -t resolute --yes 'x=1.2.*'").map((p) => p.name), ["x"]);
 });
