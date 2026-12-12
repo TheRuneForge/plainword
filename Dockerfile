@@ -3,7 +3,7 @@
 # The latest Ubuntu LTS (26.04) by digest; Dependabot moves the digest. Node and npm come
 # from Ubuntu APT without manual version pins. Ubuntu's Node.js uses system libbrotli1,
 # so install that distro library explicitly to receive Ubuntu's security updates.
-FROM ubuntu:latest@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:latest@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 # The Workers runtime refuses to start without the system CA certificates.
 # apt-get upgrade applies the maintenance and security fixes Ubuntu has published
 # since the base image digest was built.
