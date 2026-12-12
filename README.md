@@ -182,27 +182,112 @@ Svenska: se [docs/sv/README.md](docs/sv/README.md).
 
 ## Sponsors & open-source support
 
-<p align="center">A visual thank-you to the companies and open-source programs behind the tools used across these projects.</p>
+<p align="center">
+  <a href="https://coderabbit.link/er-kam">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/company-dark.svg">
+      <img src="docs/assets/sponsors/company-light.svg" width="800" alt="Company sponsor: CodeRabbit">
+    </picture>
+  </a>
+</p>
 
-<table align="center" border="0">
-  <tr>
-    <td align="center" width="25%"><a href="https://www.coderabbit.ai/oss"><img src="assets/sponsors/coderabbit.png" width="56" height="56" alt="CodeRabbit" /></a><br /><sub><a href="https://www.coderabbit.ai/oss">CodeRabbit</a></sub></td>
-    <td align="center" width="25%"><a href="https://deepsource.com/pricing/"><img src="assets/sponsors/deepsource.png" width="56" height="56" alt="DeepSource" /></a><br /><sub><a href="https://deepsource.com/pricing/">DeepSource</a></sub></td>
-    <td align="center" width="25%"><a href="https://developers.openai.com/community/codex-for-oss"><img src="assets/sponsors/openai.png" width="56" height="56" alt="OpenAI" /></a><br /><sub><a href="https://developers.openai.com/community/codex-for-oss">OpenAI / Codex</a></sub></td>
-    <td align="center" width="25%"><a href="https://claude.com/contact-sales/claude-for-oss"><img src="assets/sponsors/anthropic.png" width="56" height="56" alt="Anthropic" /></a><br /><sub><a href="https://claude.com/contact-sales/claude-for-oss">Anthropic / Claude</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><a href="https://semgrep.dev/pricing/"><img src="assets/sponsors/semgrep.png" width="56" height="56" alt="Semgrep" /></a><br /><sub><a href="https://semgrep.dev/pricing/">Semgrep</a></sub></td>
-    <td align="center" width="25%"><a href="https://socket.dev/use-case/open-source-security"><img src="assets/sponsors/socket.png" width="56" height="56" alt="Socket" /></a><br /><sub><a href="https://socket.dev/use-case/open-source-security">Socket</a></sub></td>
-    <td align="center" width="25%"><a href="https://www.sonarsource.com/open-source/"><img src="assets/sponsors/sonarsource.png" width="56" height="56" alt="SonarSource" /></a><br /><sub><a href="https://www.sonarsource.com/open-source/">SonarSource</a></sub></td>
-    <td align="center" width="25%"><a href="https://github.com/apps/renovate"><img src="assets/sponsors/renovate.png" width="56" height="56" alt="Renovate" /></a><br /><sub><a href="https://github.com/apps/renovate">Renovate</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><a href="https://www.cloudflare.com/lp/project-alexandria/"><img src="assets/sponsors/cloudflare.png" width="56" height="56" alt="Cloudflare" /></a><br /><sub><a href="https://www.cloudflare.com/lp/project-alexandria/">Cloudflare</a></sub></td>
-    <td align="center" width="25%"><a href="https://www.docker.com/community/open-source/-application/"><img src="assets/sponsors/docker.png" width="56" height="56" alt="Docker" /></a><br /><sub><a href="https://www.docker.com/community/open-source/-application/">Docker</a></sub></td>
-    <td align="center" width="25%"><a href="https://github.com/"><img src="assets/sponsors/github.png" width="56" height="56" alt="GitHub" /></a><br /><sub><a href="https://github.com/">GitHub</a></sub></td>
-    <td align="center" width="25%"><a href="https://slack.com/pricing"><img src="assets/sponsors/slack.png" width="56" height="56" alt="Slack" /></a><br /><sub><a href="https://slack.com/pricing">Slack</a></sub></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://deepsource.com/pricing/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/deepsource-dark.svg">
+      <img src="docs/assets/sponsors/deepsource-light.svg" width="800" alt="Open-source support: DeepSource">
+    </picture>
+  </a>
+</p>
 
-<p align="center"><sub>Listings include free plans and open-source program access; they do not imply direct financial sponsorship or endorsement.</sub></p>
+<p align="center">
+  <a href="https://developers.openai.com/community/codex-for-oss">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/openai-dark.svg">
+      <img src="docs/assets/sponsors/openai-light.svg" width="800" alt="Open-source support: OpenAI / Codex">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://claude.com/contact-sales/claude-for-oss">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/anthropic-dark.svg">
+      <img src="docs/assets/sponsors/anthropic-light.svg" width="800" alt="Open-source support: Anthropic / Claude">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://semgrep.dev/pricing/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/semgrep-dark.svg">
+      <img src="docs/assets/sponsors/semgrep-light.svg" width="800" alt="Open-source support: Semgrep">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://socket.dev/use-case/open-source-security">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/socket-dark.svg">
+      <img src="docs/assets/sponsors/socket-light.svg" width="800" alt="Open-source support: Socket">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.sonarsource.com/open-source/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/sonarsource-dark.svg">
+      <img src="docs/assets/sponsors/sonarsource-light.svg" width="800" alt="Open-source support: SonarSource">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/apps/renovate">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/renovate-dark.svg">
+      <img src="docs/assets/sponsors/renovate-light.svg" width="800" alt="Open-source support: Renovate">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.cloudflare.com/lp/project-alexandria/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/cloudflare-dark.svg">
+      <img src="docs/assets/sponsors/cloudflare-light.svg" width="800" alt="Open-source support: Cloudflare">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.docker.com/community/open-source/-application/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/docker-dark.svg">
+      <img src="docs/assets/sponsors/docker-light.svg" width="800" alt="Open-source support: Docker">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/github-dark.svg">
+      <img src="docs/assets/sponsors/github-light.svg" width="800" alt="Open-source support: GitHub">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://slack.com/pricing">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/slack-dark.svg">
+      <img src="docs/assets/sponsors/slack-light.svg" width="800" alt="Open-source support: Slack">
+    </picture>
+  </a>
+</p>
+
+<p align="center"><sub>Free plans and open-source program access are not direct financial sponsorship or endorsement.</sub></p>
