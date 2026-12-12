@@ -29,7 +29,7 @@ function installed(text) {
 // What each file installs. A new install in another file fails the test until it is listed here.
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
-  ".github/workflows/docs.yml": ["python3", "python3-venv", "nodejs"],
+  ".github/workflows/Zensical.yml": ["python3", "python3-venv", "nodejs"],
   Dockerfile: ["ca-certificates", "nodejs", "npm"],
 };
 
