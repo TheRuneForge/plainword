@@ -173,10 +173,121 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 
 | Arbetsflöde | Utlösare | Gör |
 |---|---|---|
-| `ci.yml` | merge queue | `npm ci`, `npm run test:coverage` (testerna med c8; täckningen laddas upp som Cobertura till GitHub Code Quality), torrkörning av `tools/deploy.sh` och `tools/check-addresses.mjs` |
-| `pages.yml` | pull requests, `main` | sätter ihop dokumentationen med `tools/docs-site.mjs`, bygger den med Zensical (`--strict`) och publicerar den på GitHub Pages från `main` |
-| `security.yml` | merge queue, varje vecka | Semgrep och Trivy (filsystemsskanning) med SARIF-uppladdning till kodskanningen; pull requests från forks laddar inte upp SARIF utan får en textsammanfattning i jobbloggen |
+| `ci.yml` | icke-Draft-pull requests mot `main`, utom Markdown- och docs-only-ändringar | Kör npm-tester och täckning, torrkör driftsättning och kontrollerar adresser |
+| `Zensical.yml` | dokumentations-PR:ar mot `main`; dokumentationspushar till `main` | Bygger dokumentationen med Zensical i en separat Python-miljö och publicerar den på GitHub Pages från `main` |
 
-Åtgärderna är fästa vid commit-SHA. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js och Python kommer från APT-paket som är pinnade till major.minor; regeln finns i `docs/agents/ubuntu-baseline.md`. Merge sker via GitHubs egen merge queue. Etiketter, tilldelning, säkerhetslarm och beroendeverktyg beskrivs i `docs/agents/repository-automation.md`.
+Action-versioner och upplösta commit-SHA:er dokumenteras i `.github/workflows/actions.lock`. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js, npm och Python kommer från Ubuntu APT utan manuella versionslås; Zensical och dess Python-beroenden låses separat i `requirements-docs.txt`. Merge sker med GitHubs auto-merge och squash; ingen merge-kö används. En PR kräver en genomförd CodeRabbit-granskning av aktuell head samt alla kontroller och granskningar som repots rulesets kräver. Dependabot och repots regler beskrivs i `docs/agents/repository-automation.md`.
 
 English: see [README.md](../../README.md).
+
+## Sponsorer och stöd för öppen källkod
+
+<p align="center">
+  <a href="https://coderabbit.link/er-kam">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/company-dark.svg">
+      <img src="../assets/sponsors/company-light.svg" width="800" alt="Företagssponsor: CodeRabbit">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://deepsource.com/pricing/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/deepsource-dark.svg">
+      <img src="../assets/sponsors/deepsource-light.svg" width="800" alt="Stöd för öppen källkod: DeepSource">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://developers.openai.com/community/codex-for-oss">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/openai-dark.svg">
+      <img src="../assets/sponsors/openai-light.svg" width="800" alt="Stöd för öppen källkod: OpenAI / Codex">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://claude.com/contact-sales/claude-for-oss">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/anthropic-dark.svg">
+      <img src="../assets/sponsors/anthropic-light.svg" width="800" alt="Stöd för öppen källkod: Anthropic / Claude">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://semgrep.dev/pricing/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/semgrep-dark.svg">
+      <img src="../assets/sponsors/semgrep-light.svg" width="800" alt="Stöd för öppen källkod: Semgrep">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://socket.dev/use-case/open-source-security">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/socket-dark.svg">
+      <img src="../assets/sponsors/socket-light.svg" width="800" alt="Stöd för öppen källkod: Socket">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.sonarsource.com/open-source/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/sonarsource-dark.svg">
+      <img src="../assets/sponsors/sonarsource-light.svg" width="800" alt="Stöd för öppen källkod: SonarSource">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/apps/renovate">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/renovate-dark.svg">
+      <img src="../assets/sponsors/renovate-light.svg" width="800" alt="Stöd för öppen källkod: Renovate">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.cloudflare.com/lp/project-alexandria/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/cloudflare-dark.svg">
+      <img src="../assets/sponsors/cloudflare-light.svg" width="800" alt="Stöd för öppen källkod: Cloudflare">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.docker.com/community/open-source/-application/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/docker-dark.svg">
+      <img src="../assets/sponsors/docker-light.svg" width="800" alt="Stöd för öppen källkod: Docker">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/github-dark.svg">
+      <img src="../assets/sponsors/github-light.svg" width="800" alt="Stöd för öppen källkod: GitHub">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://slack.com/pricing">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/sponsors/slack-dark.svg">
+      <img src="../assets/sponsors/slack-light.svg" width="800" alt="Stöd för öppen källkod: Slack">
+    </picture>
+  </a>
+</p>
+
+<p align="center"><sub>Gratisplaner och tillgång till program för öppen källkod innebär inte direkt ekonomisk sponsring eller stöd för projektet.</sub></p>

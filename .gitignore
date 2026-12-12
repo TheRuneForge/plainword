@@ -385,3 +385,6 @@ statusline.sh
 *.env
 !*.example.env
 /build/
+
+# Isolated documentation tooling
+.venv-docs/

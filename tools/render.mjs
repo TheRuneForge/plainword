@@ -273,7 +273,7 @@ const realRoot = realpathSync(outRoot);
 if (realOut !== realRoot && !realOut.startsWith(realRoot + sep))
   throw new Error("Refusing to use an output path that passes through a symbolic link.");
 if (lstatSync(out).isSymbolicLink()) throw new Error("Refusing to replace a symbolic-link output path.");
-const SKIP = new Set(["node_modules", ".wrangler", "dist", "build", "site-docs", ".dev.vars", ".git", ".github"]);
+const SKIP = new Set(["node_modules", ".wrangler", "dist", "build", "site-docs", ".dev.vars", ".git", ".github", ".venv-docs"]);
 const TEXT = new Set([
   ".js",
   ".mjs",
