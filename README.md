@@ -182,34 +182,27 @@ Svenska: se [docs/sv/README.md](docs/sv/README.md).
 
 ## Sponsors & open-source support
 
-<p align="center">
-  <a href="https://www.coderabbit.ai/oss">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://www.coderabbit.ai/content/assets/white-typemark.svg">
-      <img src="https://www.coderabbit.ai/content/assets/orange-typemark.svg" width="280" alt="CodeRabbit">
-    </picture>
-  </a>
-</p>
+<p align="center">A visual thank-you to the companies and open-source programs behind the tools used across these projects.</p>
 
-<p align="center"><strong>CodeRabbit · Open-source code review support</strong><br>
-AI-powered pull-request reviews through CodeRabbit's open-source program for eligible public repositories.</p>
+<table align="center" border="0">
+  <tr>
+    <td align="center" width="25%"><a href="https://www.coderabbit.ai/oss"><img src="assets/sponsors/coderabbit.png" width="56" height="56" alt="CodeRabbit" /></a><br /><sub><a href="https://www.coderabbit.ai/oss">CodeRabbit</a></sub></td>
+    <td align="center" width="25%"><a href="https://deepsource.com/pricing/"><img src="assets/sponsors/deepsource.png" width="56" height="56" alt="DeepSource" /></a><br /><sub><a href="https://deepsource.com/pricing/">DeepSource</a></sub></td>
+    <td align="center" width="25%"><a href="https://developers.openai.com/community/codex-for-oss"><img src="assets/sponsors/openai.png" width="56" height="56" alt="OpenAI" /></a><br /><sub><a href="https://developers.openai.com/community/codex-for-oss">OpenAI / Codex</a></sub></td>
+    <td align="center" width="25%"><a href="https://claude.com/contact-sales/claude-for-oss"><img src="assets/sponsors/anthropic.png" width="56" height="56" alt="Anthropic" /></a><br /><sub><a href="https://claude.com/contact-sales/claude-for-oss">Anthropic / Claude</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="https://semgrep.dev/pricing/"><img src="assets/sponsors/semgrep.png" width="56" height="56" alt="Semgrep" /></a><br /><sub><a href="https://semgrep.dev/pricing/">Semgrep</a></sub></td>
+    <td align="center" width="25%"><a href="https://socket.dev/use-case/open-source-security"><img src="assets/sponsors/socket.png" width="56" height="56" alt="Socket" /></a><br /><sub><a href="https://socket.dev/use-case/open-source-security">Socket</a></sub></td>
+    <td align="center" width="25%"><a href="https://www.sonarsource.com/open-source/"><img src="assets/sponsors/sonarsource.png" width="56" height="56" alt="SonarSource" /></a><br /><sub><a href="https://www.sonarsource.com/open-source/">SonarSource</a></sub></td>
+    <td align="center" width="25%"><a href="https://github.com/apps/renovate"><img src="assets/sponsors/renovate.png" width="56" height="56" alt="Renovate" /></a><br /><sub><a href="https://github.com/apps/renovate">Renovate</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="https://www.cloudflare.com/lp/project-alexandria/"><img src="assets/sponsors/cloudflare.png" width="56" height="56" alt="Cloudflare" /></a><br /><sub><a href="https://www.cloudflare.com/lp/project-alexandria/">Cloudflare</a></sub></td>
+    <td align="center" width="25%"><a href="https://www.docker.com/community/open-source/-application/"><img src="assets/sponsors/docker.png" width="56" height="56" alt="Docker" /></a><br /><sub><a href="https://www.docker.com/community/open-source/-application/">Docker</a></sub></td>
+    <td align="center" width="25%"><a href="https://github.com/"><img src="assets/sponsors/github.png" width="56" height="56" alt="GitHub" /></a><br /><sub><a href="https://github.com/">GitHub</a></sub></td>
+    <td align="center" width="25%"><a href="https://slack.com/pricing"><img src="assets/sponsors/slack.png" width="56" height="56" alt="Slack" /></a><br /><sub><a href="https://slack.com/pricing">Slack</a></sub></td>
+  </tr>
+</table>
 
-> **Transparency:** Product access, free plans and eligibility for open-source programs are not the same as direct financial sponsorship. This section does not imply a cash contribution or endorsement unless explicitly stated.
-
-### Tools & services
-
-| Area | Provider | Support or offering |
-| --- | --- | --- |
-| Code review & AI | [DeepSource](https://deepsource.com/pricing/) | Open-source plan for public repositories; AI Review and Autofix are usage-priced. |
-| Code review & AI | [OpenAI / Codex](https://developers.openai.com/community/codex-for-oss) | Codex for Open Source accepts maintainer applications; benefits depend on selection. |
-| Code review & AI | [Anthropic / Claude](https://claude.com/contact-sales/claude-for-oss) | Claude for Open Source offers benefits to selected eligible maintainers. |
-| Security & quality | [Semgrep](https://semgrep.dev/pricing/) | Free Edition for code and supply-chain scanning; plan limits apply. |
-| Security & quality | [Socket](https://socket.dev/use-case/open-source-security) | Open-source dependency risk analysis, with an optional local firewall product. |
-| Security & quality | [SonarSource](https://www.sonarsource.com/open-source/) | SonarQube Cloud open-source offering for eligible projects. |
-| Security & quality | [Mend / Renovate](https://github.com/apps/renovate) | Free Renovate GitHub app for public and private repositories; can also be self-hosted. |
-| Infrastructure | [Cloudflare](https://www.cloudflare.com/lp/project-alexandria/) | Project Alexandria credits for qualifying projects; Workers Builds also has a free-plan allowance. |
-| Infrastructure | [Docker](https://www.docker.com/community/open-source/-application/) | Sponsored Open Source program for eligible projects; approval is required. |
-| Infrastructure & collaboration | [GitHub](https://github.com/) | Hosts the repositories and collaboration tools. GitHub Sponsors is a funding platform, not a sponsorship from GitHub. |
-| Collaboration | [Slack](https://slack.com/pricing) | Free plan for team collaboration; a general free tier, not a dedicated open-source sponsorship. |
-
-The tools and offers above are organization-wide acknowledgements; availability, eligibility and limits vary by provider and may change. Not every product is necessarily enabled in every repository.
+<p align="center"><sub>Listings include free plans and open-source program access; they do not imply direct financial sponsorship or endorsement.</sub></p>
