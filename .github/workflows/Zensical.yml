@@ -2,7 +2,7 @@ name: Zensical
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [main]
     paths:
       - 'README.md'
       - 'docs/**'
@@ -10,7 +10,7 @@ on:
       - 'mkdocs.yml'
       - 'requirements-docs.txt'
       - 'tools/docs-site.mjs'
-      - '.github/workflows/docs.yml'
+      - '.github/workflows/Zensical.yml'
   push:
     branches: [main]
     paths:
@@ -20,7 +20,7 @@ on:
       - 'mkdocs.yml'
       - 'requirements-docs.txt'
       - 'tools/docs-site.mjs'
-      - '.github/workflows/docs.yml'
+      - '.github/workflows/Zensical.yml'
   workflow_dispatch:
 
 permissions:
