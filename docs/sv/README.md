@@ -179,3 +179,38 @@ Utdatakatalogen måste vara `build` (eller `dist`, `site-docs`, `.wrangler`) i r
 Action-versioner och upplösta commit-SHA:er dokumenteras i `.github/workflows/actions.lock`. Körmiljön är `ubuntu-latest` (Ubuntu 26.04), och Node.js och Python kommer från APT-paket som är pinnade till major.minor; regeln finns i `docs/agents/ubuntu-baseline.md`. Merge sker med GitHubs auto-merge och squash; ingen merge-kö används. En PR kräver en CodeRabbit-granskning av aktuell head, obligatoriska kontroller och godkännanden. Dependabot och repots regler beskrivs i `docs/agents/repository-automation.md`.
 
 English: see [README.md](../../README.md).
+
+
+## Sponsorer och stöd för öppen källkod
+
+<p align="center">
+  <a href="https://www.coderabbit.ai/oss">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://www.coderabbit.ai/content/assets/white-typemark.svg">
+      <img src="https://www.coderabbit.ai/content/assets/orange-typemark.svg" width="280" alt="CodeRabbit">
+    </picture>
+  </a>
+</p>
+
+<p align="center"><strong>CodeRabbit · stöd för kodgranskning med öppen källkod</strong><br>
+AI-baserade granskningar av pull requests genom CodeRabbits open-source-program för kvalificerade publika kodförråd.</p>
+
+> **Transparens:** Produktåtkomst, kostnadsfria abonnemang och behörighet till open-source-program är inte samma sak som direkt ekonomiskt stöd. Avsnittet innebär inte att någon har bidragit med pengar eller står bakom projektet, om det inte uttryckligen anges.
+
+### Verktyg och tjänster
+
+| Område | Leverantör | Stöd eller erbjudande |
+| --- | --- | --- |
+| Kodgranskning och AI | [DeepSource](https://deepsource.com/pricing/) | Open-source-abonnemang för publika kodförråd; AI Review och Autofix prissätts efter användning. |
+| Kodgranskning och AI | [OpenAI / Codex](https://developers.openai.com/community/codex-for-oss) | Codex for Open Source tar emot ansökningar från underhållare; förmåner beror på urvalet. |
+| Kodgranskning och AI | [Anthropic / Claude](https://claude.com/contact-sales/claude-for-oss) | Claude for Open Source erbjuder förmåner till utvalda underhållare som uppfyller kraven. |
+| Säkerhet och kvalitet | [Semgrep](https://semgrep.dev/pricing/) | Free Edition för kod- och leveranskedjegranskning; abonnemangets begränsningar gäller. |
+| Säkerhet och kvalitet | [Socket](https://socket.dev/use-case/open-source-security) | Riskanalys av beroenden i open source, med en valfri lokal brandväggsprodukt. |
+| Säkerhet och kvalitet | [SonarSource](https://www.sonarsource.com/open-source/) | Erbjudande om SonarQube Cloud för kvalificerade open-source-projekt. |
+| Säkerhet och kvalitet | [Mend / Renovate](https://github.com/apps/renovate) | Kostnadsfri Renovate-app för publika och privata kodförråd; kan även driftas själv. |
+| Infrastruktur | [Cloudflare](https://www.cloudflare.com/lp/project-alexandria/) | Project Alexandria-krediter för kvalificerade projekt; Workers Builds har också en kostnadsfri användningsnivå. |
+| Infrastruktur | [Docker](https://www.docker.com/community/open-source/-application/) | Sponsored Open Source-program för kvalificerade projekt; ansökan måste godkännas. |
+| Infrastruktur och samarbete | [GitHub](https://github.com/) | Tillhandahåller kodförråd och samarbetsverktyg. GitHub Sponsors är en finansieringsplattform, inte sponsring från GitHub. |
+| Samarbete | [Slack](https://slack.com/pricing) | Kostnadsfri nivå för teamsamarbete; en generell kostnadsfri tjänst, inte ett särskilt open-source-sponsorprogram. |
+
+Verktygen och erbjudandena ovan är ett gemensamt erkännande av stöd. Tillgänglighet, behörighet och begränsningar varierar mellan leverantörer och kan ändras. Alla produkter är inte nödvändigtvis aktiverade i varje kodförråd.
