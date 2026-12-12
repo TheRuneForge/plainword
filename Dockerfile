@@ -7,7 +7,7 @@ FROM ubuntu:latest@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da
 # The Workers runtime refuses to start without the system CA certificates.
 # apt-get upgrade applies the maintenance and security fixes Ubuntu has published
 # since the base image digest was built.
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates nodejs=22.22.* npm=9.2.* && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates nodejs npm && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/app
 COPY package.json package-lock.json ./
 RUN npm ci

@@ -5,14 +5,14 @@ This page is for coding agents and maintainers. Read it before you change a runn
 ## The rule
 
 - Every job on Linux runs on `ubuntu-latest`, which is Ubuntu 26.04 LTS (Resolute Raccoon, released April 2026). Do not write a fixed label such as `ubuntu-26.04`. The Docker image starts from `ubuntu:latest` pinned by digest, which is the same release.
-- Only APT packages provide the system toolchains (Node.js, npm, Python). Zensical is the one documented exception: its exact dependency set is pinned in `requirements-docs.txt` and installed from PyPI into the ignored repository-local `.venv-docs/`. It is used only for documentation and is separate from application dependencies. Python and venv still come from Ubuntu APT with major.minor pins. Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions. JavaScript dependencies such as `wrangler` and `c8` are not system packages: they come from `package-lock.json` with `npm ci`.
-- A package a workflow or the Dockerfile installs is pinned to its major.minor series, written with a trailing wildcard: `'nodejs=22.22.*'`. The pin is in the `apt-get install` command and in the table below. A test (`test/apt-pins.test.js`) fails when a package is installed without such a pin.
-- The pin fixes the upstream series and leaves the Ubuntu revision free. apt installs the newest version that matches, so a revision published in `-updates` or `-security` (for example `3.14.4-1ubuntu0.2`) is taken without a change in the repository, in the same way as `unattended-upgrades` would take it on a server.
-- `ca-certificates` is the one exception: its version is a date, not a series, so it is installed without a pin and kept current by `apt-get upgrade`.
-- `--allow-downgrades` is in the workflow commands because the runner image can already hold a newer version of a pinned package, and the pin has to win.
+- Only APT packages provide the system toolchains (Node.js, npm, Python). Node.js, npm and Python use the current versions available in the Ubuntu archive without version pins. Zensical is the one documented exception: its exact dependency set is pinned in `requirements-docs.txt` and installed from PyPI into the ignored repository-local `.venv-docs/`. It is used only for documentation and is separate from application dependencies. Python and venv still come from Ubuntu APT. Do not use `setup-node`, `setup-python`, `dtolnay/rust-toolchain` or similar actions. JavaScript dependencies such as `wrangler` and `c8` are not system packages: they come from `package-lock.json` with `npm ci`.
+- APT packages are not version-pinned. Ubuntu APT supplies the current package versions, including Python, Node.js and npm. The test (`test/apt-pins.test.js`) checks that package install commands do not introduce version pins.
+- Ubuntu selects the package versions for the release; security and bug-fix revisions arrive through the enabled Ubuntu archive pockets.
+- `ca-certificates` is also installed without a pin; `apt-get upgrade` keeps it current.
+- No downgrade override is needed because package versions are not pinned.
 - `-o Acquire::Retries=3` makes apt retry a download that fails. Without it a single dropped connection to the archive fails the job (it did, on `security.ubuntu.com`).
 - `echo /usr/bin >> "$GITHUB_PATH"` makes the installed programs come before the toolchains the runner image ships itself.
-- Dependabot has no ecosystem for APT packages, so it does not touch these pins, and `.github/dependabot.yml` has none for them. It keeps the workflow actions, the npm packages, the Docker base image digest and the Python requirements current. The pins need no bumps inside a release, because the revisions float.
+- Dependabot has no ecosystem for APT packages, so it does not touch these pins, and `.github/dependabot.yml` has none for them. It keeps the workflow actions, the npm packages, the Docker base image digest and the Python requirements current. No APT package versions need manual bumps; they follow the current candidates in the Ubuntu archive.
 
 ## Reference: what Ubuntu says is new in 26.04
 
@@ -26,27 +26,27 @@ For the exact version of one package, use `https://packages.ubuntu.com/resolute/
 
 ## The packages
 
-The series were read from the Ubuntu archive indexes (`dists/resolute`, `dists/resolute-updates`, `dists/resolute-security`) on 2026-11-30. "Release version" is what 26.04 shipped with; "Newest in updates" is the newest version in `resolute-updates` or `resolute-security` on that date, and "none" means the archive has not changed the package since the release.
+The package versions were read from the Ubuntu archive indexes (`dists/resolute`, `dists/resolute-updates`, `dists/resolute-security`) on 2026-11-30. "Release version" is what 26.04 shipped with; "Newest in updates" is the newest version in `resolute-updates` or `resolute-security` on that date, and "none" means the archive has not changed the package since the release.
 
 | Package | Pin | Release version | Component | Newest in updates | Installed by |
 |---|---|---|---|---|---|
-| `nodejs` | `22.22.*` | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `Zensical.yml`, `Dockerfile` |
-| `npm` | `9.2.*` | `9.2.0~ds3-1` | universe | none | `ci.yml`, `Dockerfile` |
-| `python3` | `3.14.*` | `3.14.3-0ubuntu2` | main | none | `Zensical.yml` |
-| `python3.14` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `python3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `libpython3.14-minimal` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `libpython3.14-stdlib` | `3.14.*` | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `python3-venv` | `3.14.*` | `3.14.3-0ubuntu2` | universe | none | `Zensical.yml` |
-| `python3.14-venv` | `3.14.*` | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `nodejs` | — | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `Zensical.yml`, `Dockerfile` |
+| `npm` | — | `9.2.0~ds3-1` | universe | none | `ci.yml`, `Dockerfile` |
+| `python3` | — | `3.14.3-0ubuntu2` | main | none | `Zensical.yml` |
+| `python3.14` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `python3.14-minimal` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `libpython3.14-minimal` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `libpython3.14-stdlib` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `python3-venv` | — | `3.14.3-0ubuntu2` | universe | none | `Zensical.yml` |
+| `python3.14-venv` | — | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
 
-On 2026-12-01 every pin in this table was matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe): each has at least one version in its series. The `nodejs` and Python pins were also installed on `ubuntu-latest` by the Docs workflow, which runs on pull requests (it took `python3.14` 3.14.4-1ubuntu0.2, so the revision floats as intended). The `npm` pin runs in `ci.yml`, and the Docker image build has not been run.
+On 2026-12-01 the package versions in this table were matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe). The Docs workflow installs `python3` and `python3-venv` from Ubuntu APT without version pins. The Docker image build has not been run.
 
-`python3` and `python3-venv` hold no program themselves: they depend on `python3.14` and `python3.14-venv`, which are pinned to the same series. The pin fixes the upstream series only; the Ubuntu revision on the end floats. `nodejs` holds its program itself.
+`python3` and `python3-venv` are Ubuntu metapackages that select the release default Python series and its venv support. Their dependencies are not pinned, so Ubuntu manages compatible package versions as a set. `nodejs` holds its program itself.
 
 ## The container image
 
-The Dockerfile starts from `ubuntu:latest` pinned by digest (the same image as `ubuntu:26.04`) and Dependabot's `docker` ecosystem moves the digest. It installs `nodejs` and `npm` with the same major.minor pins as the workflows and `ca-certificates` without a pin, and runs `apt-get update && apt-get upgrade -y` first, so an image build takes the updates and security fixes the archive holds at that moment.
+The Dockerfile starts from `ubuntu:latest` pinned by digest (the same image as `ubuntu:26.04`) and Dependabot's `docker` ecosystem moves the digest. It installs the current `nodejs` and `npm` packages from Ubuntu APT without version pins, and `ca-certificates` without a pin, and runs `apt-get update && apt-get upgrade -y` first, so an image build takes the updates and security fixes the archive holds at that moment.
 
 ## How Ubuntu changes a release
 
@@ -71,11 +71,11 @@ So within a release the upstream version of these packages does not change. What
 
 ## What a pin means here
 
-- A pinned package stays in its upstream series, for example Python 3.14 or Node.js 22.22. Ubuntu's revisions with security and bug fixes are taken when the job runs.
+- Python, Node.js and npm are not pinned and follow the current versions in Ubuntu APT.
 - The packages the pinned ones depend on are not pinned either (libraries, the C library, OpenSSL). They follow the archive, including its security updates.
 
 ## Changing a version
 
-- **Within 26.04.** The pins do not change. A new upstream series inside a release is rare, and Ubuntu does not publish new features in `-updates` (see "How Ubuntu changes a release"). If one arrives, change the series in every `apt-get install` command that names the package and in the table above, in the same pull request. Packages that Ubuntu builds together are changed together: the whole `python3.14` family (`python3.14`, `python3.14-minimal`, `libpython3.14-minimal`, `libpython3.14-stdlib`, `python3.14-venv`) takes the same series; a pin on only one of them makes `apt-get install` fail.
-- **A new release.** When GitHub moves `ubuntu-latest` to the next LTS, the pinned series may not exist there and `apt-get install` fails. That failure is the signal. Look up the series in the new release (`https://packages.ubuntu.com/<release>/<package>`, or `apt-cache policy <package>` on a machine with that release), change the pins and this page. The Docker build fails the same way when its digest moves to a release without the pinned series.
-- `test/apt-pins.test.js` checks the form of the pins, not whether the series exists in the archive.
+- **Within 26.04.** No APT package version changes are needed in the repository. Ubuntu maintains the default Python package family together and publishes compatible package dependencies in its archive.
+- **A new release.** When GitHub moves `ubuntu-latest` to the next LTS, Ubuntu supplies that release's default toolchain versions. Review compatibility and update application constraints if needed; no APT version pins need changing. The Docker base image is updated independently by Dependabot.
+- `test/apt-pins.test.js` ensures APT install commands remain unpinned.
