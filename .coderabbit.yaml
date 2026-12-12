@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Preserve the existing CodeRabbit organization/UI settings while reviewing PRs
+# targeting any branch, not only the repository default branch.
+inheritance: true
+
+reviews:
+  auto_review:
+    base_branches:
+      - ".*"

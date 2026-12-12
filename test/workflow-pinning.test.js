@@ -28,13 +28,19 @@ test("workflows use at least one action", () => {
   assert.ok(uses.length > 0);
 });
 
-test("every workflow action has an immutable resolution in actions.lock", () => {
+test("every workflow action has an exact immutable resolution in actions.lock", () => {
+  const lock = readFileSync(join(dir, "actions.lock"), "utf8");
+  const pattern = new RegExp("^    \x27([^\x27]+)\x27:\n        ref: \x27([^\x27]+)\x27\n        commit: \x27sha1-([0-9a-f]{40})\x27$", "gm");
+  const resolutions = new Map([...lock.matchAll(pattern)].map(([, key, ref, sha]) => [key, { ref, sha }]));
   for (const item of uses) {
     const ref = item.slice(item.indexOf(": ") + 2);
     if (ref.startsWith("./") || ref.startsWith("docker://")) continue;
     const at = ref.lastIndexOf("@");
-    assert.ok(at > 0, `${item} has no version or SHA`);
-    assert.match(ref.slice(at + 1), /^(?:v?\d+\.\d+\.\d+|[0-9a-f]{40})$/, `${item} must use a release tag or SHA`);
-    assert.ok(readFileSync(join(dir, "actions.lock"), "utf8").includes(ref), `${item} is missing from actions.lock`);
+    assert.ok(at > 0, `${item} has no version`);
+    assert.match(ref.slice(at + 1), /^v?\d+\.\d+\.\d+$/, `${item} must use a readable release tag`);
+    const resolution = resolutions.get(ref);
+    assert.ok(resolution, `${item} has no exact dependency entry in actions.lock`);
+    assert.equal(resolution.ref, ref.slice(at + 1), `${item} lock reference does not match`);
+    assert.match(resolution.sha, /^[0-9a-f]{40}$/, `${item} has no valid immutable commit resolution`);
   }
 });

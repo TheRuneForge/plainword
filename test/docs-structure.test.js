@@ -52,10 +52,15 @@ test("the site has every page in the navigation, with the link between the langu
   inBuild((out) => {
     const built = docsSite(out.slice(root.length + 1));
     assert.equal(built.status, 0, built.stderr);
-    const nav = ["index.md", "sv/README.md"];
-    assert.ok(read("mkdocs.yml").includes("- Start: index.md"));
-    assert.ok(read("mkdocs.yml").includes("- Svenska: sv/README.md"));
-    assert.deepEqual(nav, ["index.md", "sv/README.md"]);
+    const nav = [];
+    let inNav = false;
+    for (const line of read("mkdocs.yml").split("\n")) {
+      if (!inNav) { if (line.trim() === "nav:") inNav = true; continue; }
+      if (line.trim() && !line.startsWith(" ") && !line.startsWith("\t")) break;
+      const match = line.trim().match(/^-\s*[^:]+:\s*(\S+\.md)$/);
+      if (match) nav.push(match[1]);
+    }
+    assert.ok(nav.length > 0, "mkdocs.yml has no Markdown navigation destinations");
     for (const page of nav) assert.ok(existsSync(join(out, page)), `${page} is in the navigation but not in the site`);
     assert.match(readFileSync(join(out, "sv/README.md"), "utf8"), /\]\(\.\.\/index\.md\)/);
     assert.match(readFileSync(join(out, "index.md"), "utf8"), /\]\(sv\/README\.md\)/);
@@ -76,5 +81,22 @@ test("the wiki is English, links the two languages to each other and has no doub
     assert.match(sidebar, /\[Source code on GitHub\]/);
     assert.doesNotMatch(sidebar + wiki("_Footer.md"), /Källkod|Wikin speglas/);
     assert.match(wiki("_Footer.md"), /^This wiki is generated from the/);
+  });
+});
+
+
+test("the published start page uses the copied sponsor assets", () => {
+  inBuild((out) => {
+    const built = docsSite(out.slice(root.length + 1));
+    assert.equal(built.status, 0, built.stderr);
+    const page = readFileSync(join(out, "index.md"), "utf8");
+    assert.match(page, /src="assets\/sponsors\/company-light\.svg"/);
+    assert.match(page, /srcset="assets\/sponsors\/company-dark\.svg"/);
+    assert.doesNotMatch(page, /(?:src|srcset)="docs\/assets\/sponsors\//);
+    const refs = [...page.matchAll(/(?:src|srcset)="([^"]*assets\/sponsors\/[^"]+)"/g)];
+    for (const [, ref] of refs) {
+      const asset = ref.split(",")[0].trim().split(/\s+/)[0];
+      assert.ok(existsSync(join(out, asset)), `${asset} is referenced but missing from the site`);
+    }
   });
 });

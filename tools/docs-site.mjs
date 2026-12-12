@@ -185,19 +185,27 @@ const link = (src, dst, target) => {
   return `${repoUrl}/blob/main/${resolved}${suffix}`;
 };
 
+const rewriteAsset = (src, dst, target) => {
+  if (/^(?:[a-z]+:|#|\/)/i.test(target)) return target;
+  const match = target.match(/^([^?#]*)([?#].*)?$/);
+  const path = posix.normalize(posix.join(posix.dirname(src), match[1]));
+  const page = pages.get(path);
+  return page ? posix.relative(posix.dirname(dst), page) + (match[2] ?? "") : target;
+};
 const rewrite = (src, dst, text) => {
   let fenced = false;
-  return text
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-      if (fenced) return line;
-      return line.replace(
-        /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g,
-        (_, open, target, close) => open + link(src, dst, target) + close,
-      );
-    })
-    .join("\n");
+  return text.split("\n").map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    if (fenced) return line;
+    const markdown = line.replace(/(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g, (_, open, target, close) => open + link(src, dst, target) + close);
+    return markdown.replace(/\b(src|srcset)\s*=\s*"(.*?)"/gi, (_, attr, value) => {
+      const rewritten = attr.toLowerCase() === "srcset" ? value.split(",").map((candidate) => {
+        const [url, ...descriptor] = candidate.trim().split(/\s+/);
+        return [rewriteAsset(src, dst, url), ...descriptor].join(" ");
+      }).join(", ") : rewriteAsset(src, dst, value);
+      return attr + "=\"" + rewritten + "\"";
+    });
+  }).join("\n");
 };
 
 rmSync(out, { recursive: true, force: true });
