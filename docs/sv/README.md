@@ -180,37 +180,29 @@ Action-versioner och upplösta commit-SHA:er dokumenteras i `.github/workflows/a
 
 English: see [README.md](../../README.md).
 
-
 ## Sponsorer och stöd för öppen källkod
 
-<p align="center">
-  <a href="https://www.coderabbit.ai/oss">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://www.coderabbit.ai/content/assets/white-typemark.svg">
-      <img src="https://www.coderabbit.ai/content/assets/orange-typemark.svg" width="280" alt="CodeRabbit">
-    </picture>
-  </a>
-</p>
+<p align="center">Ett visuellt tack till företagen och open-source-programmen bakom verktygen i projekten.</p>
 
-<p align="center"><strong>CodeRabbit · stöd för kodgranskning med öppen källkod</strong><br>
-AI-baserade granskningar av pull requests genom CodeRabbits open-source-program för kvalificerade publika kodförråd.</p>
+<table align="center" border="0">
+  <tr>
+    <td align="center" width="25%"><a href="https://www.coderabbit.ai/oss"><img src="../../assets/sponsors/coderabbit.png" width="56" height="56" alt="CodeRabbit" /></a><br /><sub><a href="https://www.coderabbit.ai/oss">CodeRabbit</a></sub></td>
+    <td align="center" width="25%"><a href="https://deepsource.com/pricing/"><img src="../../assets/sponsors/deepsource.png" width="56" height="56" alt="DeepSource" /></a><br /><sub><a href="https://deepsource.com/pricing/">DeepSource</a></sub></td>
+    <td align="center" width="25%"><a href="https://developers.openai.com/community/codex-for-oss"><img src="../../assets/sponsors/openai.png" width="56" height="56" alt="OpenAI" /></a><br /><sub><a href="https://developers.openai.com/community/codex-for-oss">OpenAI / Codex</a></sub></td>
+    <td align="center" width="25%"><a href="https://claude.com/contact-sales/claude-for-oss"><img src="../../assets/sponsors/anthropic.png" width="56" height="56" alt="Anthropic" /></a><br /><sub><a href="https://claude.com/contact-sales/claude-for-oss">Anthropic / Claude</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="https://semgrep.dev/pricing/"><img src="../../assets/sponsors/semgrep.png" width="56" height="56" alt="Semgrep" /></a><br /><sub><a href="https://semgrep.dev/pricing/">Semgrep</a></sub></td>
+    <td align="center" width="25%"><a href="https://socket.dev/use-case/open-source-security"><img src="../../assets/sponsors/socket.png" width="56" height="56" alt="Socket" /></a><br /><sub><a href="https://socket.dev/use-case/open-source-security">Socket</a></sub></td>
+    <td align="center" width="25%"><a href="https://www.sonarsource.com/open-source/"><img src="../../assets/sponsors/sonarsource.png" width="56" height="56" alt="SonarSource" /></a><br /><sub><a href="https://www.sonarsource.com/open-source/">SonarSource</a></sub></td>
+    <td align="center" width="25%"><a href="https://github.com/apps/renovate"><img src="../../assets/sponsors/renovate.png" width="56" height="56" alt="Renovate" /></a><br /><sub><a href="https://github.com/apps/renovate">Renovate</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="https://www.cloudflare.com/lp/project-alexandria/"><img src="../../assets/sponsors/cloudflare.png" width="56" height="56" alt="Cloudflare" /></a><br /><sub><a href="https://www.cloudflare.com/lp/project-alexandria/">Cloudflare</a></sub></td>
+    <td align="center" width="25%"><a href="https://www.docker.com/community/open-source/-application/"><img src="../../assets/sponsors/docker.png" width="56" height="56" alt="Docker" /></a><br /><sub><a href="https://www.docker.com/community/open-source/-application/">Docker</a></sub></td>
+    <td align="center" width="25%"><a href="https://github.com/"><img src="../../assets/sponsors/github.png" width="56" height="56" alt="GitHub" /></a><br /><sub><a href="https://github.com/">GitHub</a></sub></td>
+    <td align="center" width="25%"><a href="https://slack.com/pricing"><img src="../../assets/sponsors/slack.png" width="56" height="56" alt="Slack" /></a><br /><sub><a href="https://slack.com/pricing">Slack</a></sub></td>
+  </tr>
+</table>
 
-> **Transparens:** Produktåtkomst, kostnadsfria abonnemang och behörighet till open-source-program är inte samma sak som direkt ekonomiskt stöd. Avsnittet innebär inte att någon har bidragit med pengar eller står bakom projektet, om det inte uttryckligen anges.
-
-### Verktyg och tjänster
-
-| Område | Leverantör | Stöd eller erbjudande |
-| --- | --- | --- |
-| Kodgranskning och AI | [DeepSource](https://deepsource.com/pricing/) | Open-source-abonnemang för publika kodförråd; AI Review och Autofix prissätts efter användning. |
-| Kodgranskning och AI | [OpenAI / Codex](https://developers.openai.com/community/codex-for-oss) | Codex for Open Source tar emot ansökningar från underhållare; förmåner beror på urvalet. |
-| Kodgranskning och AI | [Anthropic / Claude](https://claude.com/contact-sales/claude-for-oss) | Claude for Open Source erbjuder förmåner till utvalda underhållare som uppfyller kraven. |
-| Säkerhet och kvalitet | [Semgrep](https://semgrep.dev/pricing/) | Free Edition för kod- och leveranskedjegranskning; abonnemangets begränsningar gäller. |
-| Säkerhet och kvalitet | [Socket](https://socket.dev/use-case/open-source-security) | Riskanalys av beroenden i open source, med en valfri lokal brandväggsprodukt. |
-| Säkerhet och kvalitet | [SonarSource](https://www.sonarsource.com/open-source/) | Erbjudande om SonarQube Cloud för kvalificerade open-source-projekt. |
-| Säkerhet och kvalitet | [Mend / Renovate](https://github.com/apps/renovate) | Kostnadsfri Renovate-app för publika och privata kodförråd; kan även driftas själv. |
-| Infrastruktur | [Cloudflare](https://www.cloudflare.com/lp/project-alexandria/) | Project Alexandria-krediter för kvalificerade projekt; Workers Builds har också en kostnadsfri användningsnivå. |
-| Infrastruktur | [Docker](https://www.docker.com/community/open-source/-application/) | Sponsored Open Source-program för kvalificerade projekt; ansökan måste godkännas. |
-| Infrastruktur och samarbete | [GitHub](https://github.com/) | Tillhandahåller kodförråd och samarbetsverktyg. GitHub Sponsors är en finansieringsplattform, inte sponsring från GitHub. |
-| Samarbete | [Slack](https://slack.com/pricing) | Kostnadsfri nivå för teamsamarbete; en generell kostnadsfri tjänst, inte ett särskilt open-source-sponsorprogram. |
-
-Verktygen och erbjudandena ovan är ett gemensamt erkännande av stöd. Tillgänglighet, behörighet och begränsningar varierar mellan leverantörer och kan ändras. Alla produkter är inte nödvändigtvis aktiverade i varje kodförråd.
+<p align="center"><sub>Listan omfattar kostnadsfria abonnemang och open-source-program; den innebär inte att företagen har lämnat ekonomiskt stöd eller står bakom projekten.</sub></p>
