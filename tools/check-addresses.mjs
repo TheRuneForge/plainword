@@ -11,6 +11,8 @@ const ADDRESS = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
 const RESERVED = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
 // Package scopes, versions and release tags (action@v1.2.3) look like addresses
 // but are not.
+// The Code of Conduct intentionally publishes this reporting contact.
+const ALLOWED_ADDRESSES = new Set(["security@denied.se"]);
 const NOT_AN_ADDRESS = /^(?:v?\d+(?:\.\d+)*|[a-z]+\.(?:js|ts|mjs|json))$/i;
 
 const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
@@ -32,7 +34,7 @@ for (const path of files) {
     for (const match of line.matchAll(ADDRESS)) {
       if (line[match.index - 1] === ":") continue; // user:password@host in a URL
       const domain = match[1].replace(/\.$/, "");
-      if (!RESERVED.test(domain) && !NOT_AN_ADDRESS.test(domain))
+      if (!ALLOWED_ADDRESSES.has(match[0]) && !RESERVED.test(domain) && !NOT_AN_ADDRESS.test(domain))
         found.push(`${path}:${index + 1}: ${match[0]}`);
     }
   });

@@ -28,7 +28,7 @@ test("workflows use at least one action", () => {
   assert.ok(uses.length > 0);
 });
 
-test("every workflow action is pinned to a full commit SHA", () => {
+test("every workflow action has an immutable resolution in actions.lock", () => {
   for (const item of uses) {
     const ref = item.slice(item.indexOf(": ") + 2);
     if (ref.startsWith("./") || ref.startsWith("docker://")) continue;
