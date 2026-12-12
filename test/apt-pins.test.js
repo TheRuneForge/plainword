@@ -29,8 +29,7 @@ function installed(text) {
 // What each file installs. A new install in another file fails the test until it is listed here.
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
-  ".github/workflows/docs.yml": ["mkdocs", "mkdocs-material", "nodejs"],
-  "tools/docs-cloudflare.sh": ["mkdocs", "mkdocs-material"],
+  ".github/workflows/docs.yml": ["python3", "python3-venv", "nodejs"],
   Dockerfile: ["ca-certificates", "nodejs", "npm"],
 };
 
@@ -46,6 +45,8 @@ test("the files that install APT packages are the ones listed here, with exactly
 test("APT toolchains use the documented major.minor pins", () => {
   const pins = {
     nodejs: "22.22.*",
+    python3: "3.14.*",
+    "python3-venv": "3.14.*",
     npm: "9.2.*",
     mkdocs: "1.6.*",
     "mkdocs-material": "9.6.*",

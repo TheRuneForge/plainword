@@ -174,7 +174,7 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 | Workflow | Runs on | What it does |
 |---|---|---|
 | `ci.yml` | pull requests targeting `dev`, excluding Markdown- and docs-only changes | Runs npm tests and coverage, dry-runs deployment, and checks addresses |
-| `docs.yml` | documentation pull requests targeting `dev` or `main`; documentation-input pushes to `main` | Builds the documentation with MkDocs from Ubuntu APT and publishes it to GitHub Pages from `main` |
+| `docs.yml` | documentation pull requests targeting `dev` or `main`; documentation-input pushes to `main` | Builds the documentation with Zensical in an isolated Python environment and publishes it to GitHub Pages from `main` |
 
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js and Python come from APT packages pinned to major.minor; the rule is in `docs/agents/ubuntu-baseline.md`. Merging uses GitHub auto-merge with squash; there is no merge queue. A PR needs a current-head CodeRabbit review, required checks and approvals. Dependabot and repository rules are described in `docs/agents/repository-automation.md`.
 
