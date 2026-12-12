@@ -179,3 +179,9 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js and Python come from APT packages pinned to major.minor; the rule is in `docs/agents/ubuntu-baseline.md`. Merging uses GitHub auto-merge with squash; there is no merge queue. A PR needs a current-head CodeRabbit review, required checks and approvals. Dependabot and repository rules are described in `docs/agents/repository-automation.md`.
 
 Svenska: se [docs/sv/README.md](docs/sv/README.md).
+
+## Sponsors & free services
+
+This project benefits from free open-source infrastructure, security tooling and review services, including [GitHub](https://github.com/), [CodeRabbit](https://www.coderabbit.ai/) and [Socket Security](https://socket.dev/). [Semgrep](https://semgrep.dev/) previously provided free static-analysis access and is acknowledged for that support; it is no longer part of the current CI setup. [ChatGPT and Codex](https://openai.com/) are used for AI-assisted development and review, without claiming sponsorship or free credits.
+
+See [SPONSORS.md](SPONSORS.md) for details and free-tier limits.
