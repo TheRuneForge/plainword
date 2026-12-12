@@ -1,13 +1,13 @@
 # Self-hosted copy: the Worker runs in wrangler's local runtime and keeps its
 # data in /data. No Cloudflare account is needed.
-# The latest Ubuntu LTS (26.04) by digest; Dependabot moves the digest. Node and npm come from
-# the Ubuntu archive, pinned to major.minor: the revisions with Ubuntu's fixes are taken as
-# they are published, a new series is not. A new release needs new pins, and the build says so.
+# The latest Ubuntu LTS (26.04) by digest; Dependabot moves the digest. Node and npm come
+# from Ubuntu APT without manual version pins. Ubuntu's Node.js uses system libbrotli1,
+# so install that distro library explicitly to receive Ubuntu's security updates.
 FROM ubuntu:latest@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 # The Workers runtime refuses to start without the system CA certificates.
 # apt-get upgrade applies the maintenance and security fixes Ubuntu has published
 # since the base image digest was built.
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates nodejs npm && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates libbrotli1 nodejs npm && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/app
 COPY package.json package-lock.json ./
 RUN npm ci

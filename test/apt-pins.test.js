@@ -30,7 +30,7 @@ function installed(text) {
 const EXPECTED = {
   ".github/workflows/ci.yml": ["nodejs", "npm"],
   ".github/workflows/Zensical.yml": ["python3", "python3-venv", "nodejs"],
-  Dockerfile: ["ca-certificates", "nodejs", "npm"],
+  Dockerfile: ["ca-certificates", "libbrotli1", "nodejs", "npm"],
 };
 
 test("the files that install APT packages are the ones listed here, with exactly these packages", () => {

@@ -190,6 +190,7 @@ const rewriteAsset = (src, dst, target) => {
   const match = target.match(/^([^?#]*)([?#].*)?$/);
   const path = posix.normalize(posix.join(posix.dirname(src), match[1]));
   const page = pages.get(path);
+  if (page && wiki) return `${repoUrl}/blob/main/${path}${match[2] ?? ""}`;
   return page ? posix.relative(posix.dirname(dst), page) + (match[2] ?? "") : target;
 };
 const rewrite = (src, dst, text) => {

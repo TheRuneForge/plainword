@@ -81,6 +81,12 @@ test("the wiki is English, links the two languages to each other and has no doub
     assert.match(sidebar, /\[Source code on GitHub\]/);
     assert.doesNotMatch(sidebar + wiki("_Footer.md"), /Källkod|Wikin speglas/);
     assert.match(wiki("_Footer.md"), /^This wiki is generated from the/);
+    const sponsorRefs = [...wiki("Home.md").matchAll(/(?:src|srcset)="([^"]*sponsors\/[^"]+)"/g)];
+    assert.ok(sponsorRefs.length >= 12, "wiki Home page must retain every sponsor image reference");
+    for (const [, ref] of sponsorRefs) {
+      assert.match(ref, /^https:\/\/github\.com\/TheRuneForge\/plainword\/blob\/main\/docs\/assets\/sponsors\//,
+        `wiki sponsor image must use a repository URL: ${ref}`);
+    }
   });
 });
 
