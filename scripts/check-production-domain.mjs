@@ -52,7 +52,7 @@ async function request(url, fetchImpl) {
 
 export async function checkProduction({
   fetchImpl = fetch,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
 } = {}) {
   const checks = [
     ["root", CANONICAL_ROOT],

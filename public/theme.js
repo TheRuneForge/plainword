@@ -10,14 +10,14 @@
     if (themes.has(value)) return value;
     try {
       value = localStorage.getItem(storageKey) || "";
-    } catch {}
+    } catch { /* Theme storage is optional. */ }
     return themes.has(value) ? value : "";
   }
 
   function persistTheme(theme) {
     try {
       localStorage.setItem(storageKey, theme);
-    } catch {}
+    } catch { /* Theme storage is optional. */ }
     // A shared parent domain (set at deploy) lets sibling sites share the theme.
     const sharedDomain = "__THEME_COOKIE_DOMAIN__";
     const shared =

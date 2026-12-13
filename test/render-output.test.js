@@ -45,7 +45,7 @@ test("the rendered wrangler.jsonc keeps the observability settings", () => {
     assert.equal(result.status, 0, result.stderr);
     // The rendered file is JSONC (it can end a list with a trailing comma), so read the text.
     const config = readFileSync(join(out, "wrangler.jsonc"), "utf8");
-    const block = config.match(/"observability"\s*:\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
+    const block = config.match(/"observability"\s*:\s*\{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     assert.match(block, /"logs"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);
     assert.match(block, /"traces"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);
     assert.match(block, /"issues"\s*:\s*\{[^}]*"enabled"\s*:\s*true/);

@@ -40,6 +40,7 @@ jobs:
             npm
           echo /usr/bin >> "$GITHUB_PATH"
       - run: npm ci
+      - run: npm run lint
       - run: npm run test:coverage
       # Fork PRs use a read-only token and cannot upload coverage.
       - name: Upload coverage report

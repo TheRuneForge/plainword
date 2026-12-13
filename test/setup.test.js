@@ -567,7 +567,7 @@ test("npm install runs --postinstall only inside Workers Builds, and does not ne
   assert.match(scripts.postinstall, /tools\/setup\.mjs.*--postinstall/);
 });
 
-test("exactly one of --workers-build, --preview and --check is accepted", async (t) => {
+test("exactly one of --workers-build, --preview and --check is accepted", async () => {
   for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], ["--postinstall", "--preview"], []]) {
     await assert.rejects(setup({ argv, env: {} }), /exactly one/);
   }

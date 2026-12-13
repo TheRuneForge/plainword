@@ -143,7 +143,7 @@ test("requests that arrive while the keys are being fetched share one fetch", as
   let calls = 0;
   const fetchImpl = async () => {
     calls++;
-    await new Promise((done) => setTimeout(done, 20));
+    await new Promise((done) => { setTimeout(done, 20); });
     return new Response(JSON.stringify({ keys: [key.jwk] }));
   };
   const results = await Promise.all(Array.from({ length: 8 }, () => identity(token, accessEnv, fetchImpl)));
