@@ -1,25 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-// The tool only writes below the working directory; build/ is where generated output goes.
-const build = join(root, "build");
-function inBuild(run) {
-  const existed = existsSync(build);
-  mkdirSync(build, { recursive: true, mode: 0o700 });
-  const fixture = mkdtempSync(join(build, "docs-test-"));
-  try {
-    return run(fixture);
-  } finally {
-    rmSync(fixture, { recursive: true, force: true });
-    if (!existed) rmSync(build, { recursive: true, force: true });
-  }
-}
 test("the documentation is English first, with the Swedish copy in docs/sv", () => {
   assert.ok(existsSync(join(root, "docs/sv/README.md")), "docs/sv/README.md is missing");
   assert.ok(!existsSync(join(root, "docs/eng")), "docs/eng is the old place of the English copy");
