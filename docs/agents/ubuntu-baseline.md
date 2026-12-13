@@ -30,15 +30,10 @@ The package versions were read from the Ubuntu archive indexes (`dists/resolute`
 
 | Package | Pin | Release version | Component | Newest in updates | Installed by |
 |---|---|---|---|---|---|
-| `nodejs` | — | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `Zensical.yml`, `Dockerfile` |
+| `nodejs` | — | `22.22.1+dfsg+~cs22.19.15-1ubuntu1` | universe | none | `ci.yml`, `Dockerfile` |
 | `npm` | — | `9.2.0~ds3-1` | universe | none | `ci.yml`, `Dockerfile` |
-| `python3` | — | `3.14.3-0ubuntu2` | main | none | `Zensical.yml` |
-| `python3.14` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `python3.14-minimal` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `libpython3.14-minimal` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `libpython3.14-stdlib` | — | `3.14.4-1` | main | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
-| `python3-venv` | — | `3.14.3-0ubuntu2` | universe | none | `Zensical.yml` |
-| `python3.14-venv` | — | `3.14.4-1` | universe | `3.14.4-1ubuntu0.2` | `Zensical.yml` |
+| `python3` | — | `3.14.3-0ubuntu2` | main | none | `docs.yml` |
+| `python3-venv` | — | `3.14.3-0ubuntu2` | universe | none | `docs.yml` |
 
 On 2026-12-01 the package versions in this table were matched against the package indexes of `resolute`, `resolute-updates` and `resolute-security` (main and universe). The Docs workflow installs `python3` and `python3-venv` from Ubuntu APT without version pins. The Docker image build has not been run.
 

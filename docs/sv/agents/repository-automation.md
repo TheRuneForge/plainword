@@ -18,7 +18,7 @@ Den här sidan beskriver den automation som faktiskt är aktiverad i repot.
 ## Workflows
 
 - `.github/workflows/ci.yml` kör npm-tester och täckning, en torrkörning av driftsättningen samt adresskontrollen för icke-Draft-pull requests mot `main`. Ändringar som enbart gäller Markdown eller `docs/` hoppas över. Täckningsuppladdning hoppas över för fork-PR:er.
-- `.github/workflows/Zensical.yml` bygger Zensical-sajten för dokumentations-PR:er mot `main`. Dokumentationspushar till `main` bygger och publicerar sajten till GitHub Pages. Zensical installeras från pinnade PyPI-krav i `.venv-docs`; Python och venv kommer från Ubuntu APT utan versionslås.
+- `.github/workflows/docs.yml` bygger Zensical-sajten för dokumentations-PR:er mot `main`. Dokumentationspushar till `main` bygger och publicerar sajten till GitHub Pages. Zensical installeras från pinnade PyPI-krav i `.venv-docs`; Python och venv kommer från Ubuntu APT utan versionslås.
 - `.github/workflows/release-please.yml` körs vid pushar till `main` och skapar eller uppdaterar release-PR:en mot `main`.
 - CodeQL använder GitHubs standardkonfiguration. Repot har inget workflow för tilldelning, etikettering, säkerhetsärenden eller annan separat säkerhetskörning. Etiketter och ansvariga hanteras manuellt; bevaka larm i GitHubs flik Security och via aviseringar.
 

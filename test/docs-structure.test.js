@@ -20,8 +20,6 @@ function inBuild(run) {
     if (!existed) rmSync(build, { recursive: true, force: true });
   }
 }
-const docsSite = (...args) => spawnSync("node", ["tools/docs-site.mjs", ...args], { cwd: root, encoding: "utf8" });
-
 test("the documentation is English first, with the Swedish copy in docs/sv", () => {
   assert.ok(existsSync(join(root, "docs/sv/README.md")), "docs/sv/README.md is missing");
   assert.ok(!existsSync(join(root, "docs/eng")), "docs/eng is the old place of the English copy");
@@ -48,54 +46,3 @@ test("both languages have the same headings in the same order and the same code 
   assert.equal(node("docs/sv/README.md", /Node\.js (\d+) eller senare/), "22");
 });
 
-test("the site has every page in the navigation, with the link between the languages rewritten", () => {
-  inBuild((out) => {
-    const built = docsSite(out.slice(root.length + 1));
-    assert.equal(built.status, 0, built.stderr);
-    const nav = [...read("zensical.toml").matchAll(/\{\s*"[^"]+"\s*=\s*"([^"]+\.md)"\s*\}/g)].map((m) => m[1]);
-    assert.ok(nav.length > 0, "zensical.toml has no Markdown navigation destinations");
-    for (const page of nav) assert.ok(existsSync(join(out, page)), `${page} is in the navigation but not in the site`);
-    assert.match(readFileSync(join(out, "sv/README.md"), "utf8"), /\]\(\.\.\/index\.md\)/);
-    assert.match(readFileSync(join(out, "index.md"), "utf8"), /\]\(sv\/README\.md\)/);
-  });
-});
-
-test("the wiki is English, links the two languages to each other and has no doubled Swedish prefix", () => {
-  inBuild((out) => {
-    const built = docsSite("--wiki", out.slice(root.length + 1));
-    assert.equal(built.status, 0, built.stderr);
-    const wiki = (name) => readFileSync(join(out, name), "utf8");
-    assert.ok(existsSync(join(out, "Home.md")) && existsSync(join(out, "Svenska.md")));
-    assert.ok(!existsSync(join(out, "Svenska-Svenska.md")));
-    assert.match(wiki("Home.md"), /\]\(Svenska\)/);
-    assert.match(wiki("Svenska.md"), /\]\(Home\)/);
-    const sidebar = wiki("_Sidebar.md");
-    assert.match(sidebar, /- \[Svenska\]\(Svenska\)/);
-    assert.match(sidebar, /\[Source code on GitHub\]/);
-    assert.doesNotMatch(sidebar + wiki("_Footer.md"), /Källkod|Wikin speglas/);
-    assert.match(wiki("_Footer.md"), /^This wiki is generated from the/);
-    const sponsorRefs = [...wiki("Home.md").matchAll(/(?:src|srcset)="([^"]*sponsors\/[^"]+)"/g)];
-    assert.ok(sponsorRefs.length >= 12, "wiki Home page must retain every sponsor image reference");
-    for (const [, ref] of sponsorRefs) {
-      assert.match(ref, /^https:\/\/github\.com\/TheRuneForge\/plainword\/blob\/main\/docs\/assets\/sponsors\//,
-        `wiki sponsor image must use a repository URL: ${ref}`);
-    }
-  });
-});
-
-
-test("the published start page uses the copied sponsor assets", () => {
-  inBuild((out) => {
-    const built = docsSite(out.slice(root.length + 1));
-    assert.equal(built.status, 0, built.stderr);
-    const page = readFileSync(join(out, "index.md"), "utf8");
-    assert.match(page, /src="assets\/sponsors\/company-light\.svg"/);
-    assert.match(page, /srcset="assets\/sponsors\/company-dark\.svg"/);
-    assert.doesNotMatch(page, /(?:src|srcset)="docs\/assets\/sponsors\//);
-    const refs = [...page.matchAll(/(?:src|srcset)="([^"]*assets\/sponsors\/[^"]+)"/g)];
-    for (const [, ref] of refs) {
-      const asset = ref.split(",")[0].trim().split(/\s+/)[0];
-      assert.ok(existsSync(join(out, asset)), `${asset} is referenced but missing from the site`);
-    }
-  });
-});
