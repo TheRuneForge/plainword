@@ -9,7 +9,6 @@ on:
       - 'docs/**'
       - 'zensical.toml'
       - 'requirements-docs.txt'
-      - 'tools/docs-site.mjs'
   workflow_dispatch:
 
 permissions:

@@ -2,10 +2,21 @@
 site_name = "Plainword"
 site_description = "A Swedish plain-language reference that compares everyday and official or legal use of terms."
 repo_url = "https://github.com/TheRuneForge/plainword"
-docs_dir = "site-docs"
+exclude_docs = """
+agents/
+sv/
+"""
 nav = [
-  { "Start" = "index.md" },
-  { "Svenska" = "sv/README.md" },
+  { "Home" = "index.md" },
+  { "Run your own copy" = "run-your-own-copy.md" },
+  { "Develop" = "develop.md" },
+  { "How the repository is organised" = "how-the-repository-is-organised.md" },
+  { "Continuous integration" = "continuous-integration.md" },
+  { "Svenska: Start" = "svenska/index.md" },
+  { "Svenska: Kör en egen kopia" = "svenska/kor-en-egen-kopia.md" },
+  { "Svenska: Utveckla" = "svenska/utveckla.md" },
+  { "Svenska: Så är repot uppbyggt" = "svenska/sa-ar-repot-uppbyggt.md" },
+  { "Svenska: Kontinuerlig integration" = "svenska/kontinuerlig-integration.md" },
 ]
 
 [project.theme]
