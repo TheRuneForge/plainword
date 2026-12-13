@@ -4,7 +4,7 @@ site_description = "A Swedish plain-language reference that compares everyday an
 repo_url = "https://github.com/TheRuneForge/plainword"
 exclude_docs = """
 agents/
-sv/
+sv/agents/
 """
 nav = [
   { "Home" = "index.md" },

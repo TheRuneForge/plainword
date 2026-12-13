@@ -13,7 +13,7 @@ test("the documentation is English first, with the Swedish copy in docs/sv", () 
   assert.match(read("docs/sv/README.md"), /^# Plainword\n/);
   assert.match(read("docs/sv/README.md"), /## Kontinuerlig integration/);
   assert.match(read("README.md"), /\[docs\/sv\/README\.md\]\(docs\/sv\/README\.md\)/);
-  assert.match(read("docs/sv/README.md"), /\[README\.md\]\(\.\.\/\.\.\/README\.md\)/);
+  assert.match(read("docs/sv/README.md"), /\[README\.md\]\(https:\/\/github\.com\/TheRuneForge\/plainword\/blob\/main\/README\.md\)/);
 });
 
 // The code spans of a document: commands, paths and names. They are the same in both languages

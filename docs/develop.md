@@ -5,9 +5,11 @@ npm ci
 npm test
 ```
 
-To try it locally without Docker, render a copy with your values and start it:
+To try it locally without Docker, copy the example values file, fill in `.cloudflare.env`, then render a copy and start it. The values file is ignored by Git.
 
 ```sh
+cp cloudflare.example.env .cloudflare.env
+# Fill in .cloudflare.env with your local values.
 node tools/render.mjs .cloudflare.env build
 ```
 

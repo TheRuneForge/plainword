@@ -83,11 +83,11 @@ npx wrangler login
 sh tools/deploy.sh .cloudflare.env
 ```
 
-Run the last command again whenever you want to deploy a newer version. `tools/deploy.sh` fills the values into a temporary copy, builds the documentation into `/docs` if python3 is installed, applies new database migrations, deploys the copy and removes it. Extra arguments go to `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` builds without touching the database or uploading. If `.cloudflare.env` also has the lines `CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...`, they are used and `wrangler login` is not needed; if either of the two is already exported in your shell, that value wins over the file.
+Run the last command again whenever you want to deploy a newer version. `tools/deploy.sh` fills the values into a temporary copy, builds the documentation into `/docs` only when python3 is version 3.11.5 or newer and both `venv` and `ensurepip` are available; otherwise it deploys without `/docs`, applies new database migrations, deploys the copy and removes it. Extra arguments go to `wrangler deploy`; `sh tools/deploy.sh .cloudflare.env --dry-run` builds without touching the database or uploading. If `.cloudflare.env` also has the lines `CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...`, they are used and `wrangler login` is not needed; if either of the two is already exported in your shell, that value wins over the file.
 
 ### Cloudflare Workers Builds
 
-Cloudflare builds and deploys every push to `main` from your repository. Nothing is stored in GitHub, and nothing account specific is committed: `wrangler.jsonc` keeps its `__NAME__` placeholders. `tools/setup.mjs --workers-build` looks up the D1 database by name, creates it only if it does not exist, renders the placeholders into `build/` with `tools/render.mjs`, adds the documentation under `/docs` and applies pending D1 migrations. The Worker needs no cron trigger, KV namespace or R2 bucket, so D1 is the only resource created.
+Cloudflare builds and deploys every push to `main` from your repository. Nothing is stored in GitHub, and nothing account specific is committed: `wrangler.jsonc` keeps its `__NAME__` placeholders. `tools/setup.mjs --workers-build` looks up the D1 database by name, creates it only if it does not exist, renders the placeholders into `build/` with `tools/render.mjs`, adds the documentation under `/docs` only when python3 is at least 3.11.5 and has both `venv` and `ensurepip` (otherwise the app deploys without `/docs`), then applies pending D1 migrations. The Worker needs no cron trigger, KV namespace or R2 bucket, so D1 is the only resource created.
 
 In the Cloudflare dashboard:
 
