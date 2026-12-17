@@ -12,6 +12,10 @@ Completion requires the full change to be reviewed, all available owner-controll
 
 If a required tool, permission, data source or equivalent validation is unavailable, state exactly what could not be checked and why. Never claim a review or check was completed when it was not. Do not substitute guesses for missing evidence.
 
+## Instruction precedence
+
+This file is the authoritative instruction set for agents in this repository. If `CLAUDE.md`, `docs/agents/*` or any other repository documentation conflicts with it—especially on Draft/Ready boundaries, external reviews, bots, CI or merge permissions—follow this file and report the conflicting documentation as stale. Do not execute conflicting instructions.
+
 ## Principles
 
 - Follow the owner's instructions exactly. Do not add unrelated scope, files, tools, languages or policy changes.
@@ -51,6 +55,10 @@ If a required tool, permission, data source or equivalent validation is unavaila
 9. Do not enable auto-merge or merge unless the owner explicitly approves that specific PR. Follow repository protections; never bypass or weaken them.
 10. Work unrelated to an open PR goes in a separate Draft PR. Do not create duplicate PRs or move unfinished work to a new PR merely to avoid completing the current one.
 11. Never rewrite or force-push shared branch history. If a defect is found after merge, fix it with a new corrective PR.
+
+12. Allow at most two iterative fix rounds. If findings remain after the second, stop piecemeal pushes and perform a full re-analysis before deciding on a coherent correction or redesign. Do not mark the PR Ready while own-check findings remain.
+13. Do not manually merge pull requests or use merge/rebase commits. When the owner approves integration, use squash and let GitHub rulesets enforce required protections. There is no merge queue; do not add one or add `merge_group` triggers unless the owner explicitly asks.
+14. Feature and maintenance pull requests target `main`. Never push directly to `main`; use a Draft pull request and let GitHub protections control integration.
 
 ## Zensical exception
 
