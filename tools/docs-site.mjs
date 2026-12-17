@@ -6,7 +6,7 @@
 //   node tools/docs-site.mjs --wiki <dir>         # the GitHub wiki, in <dir>
 //
 // README.md becomes the start page and docker/README.md the Docker page; docs/
-// is included as it is, except docs/agents/, which is written for coding agents.
+// is included as it is.
 // The documentation is written in English. docs/sv/ is the Swedish copy: sv/README.md mirrors
 // README.md, and the other pages of the copy keep the file names of the English ones.
 // Links between those files are rewritten to the pages they become, and links
@@ -141,7 +141,6 @@ for (const [src, dst] of [
 const walk = (dir) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = posix.join(dir, entry.name);
-    if (path === "docs/agents") continue;
     if (entry.isDirectory()) walk(path);
     else pages.set(path, path.slice("docs/".length));
   }
