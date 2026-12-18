@@ -2,20 +2,20 @@ name: Documentation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
     types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
-      - "docs/**"
-      - "requirements-docs.txt"
-      - "zensical.toml"
-      - ".github/workflows/docs.yml"
+      - '.github/workflows/docs.yml'
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'zensical.toml'
   push:
     branches: [main]
     paths:
-      - "docs/**"
-      - "requirements-docs.txt"
-      - "zensical.toml"
-      - ".github/workflows/docs.yml"
+      - '.github/workflows/docs.yml'
+      - 'docs/**'
+      - 'requirements-docs.txt'
+      - 'zensical.toml'
   workflow_dispatch:
 
 permissions:
@@ -23,39 +23,81 @@ permissions:
 
 concurrency:
   group: docs-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.pages-artifact.outputs.name }}
     steps:
+      - name: Check current main head
+        id: main-head
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_main="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$GITHUB_SHA" == "$current_main" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v7.0.1
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
         with:
           persist-credentials: false
-      - run: |
+      - name: Install pinned Python from Ubuntu APT
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
+        run: |
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends python3 python3-venv
+          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends --allow-downgrades             'python3=3.14.*'             'python3.14=3.14.*'             'python3.14-minimal=3.14.*'             'libpython3.14-minimal=3.14.*'             'libpython3.14-stdlib=3.14.*'             'python3-venv=3.14.*'             'python3.14-venv=3.14.*'
           echo /usr/bin >> "$GITHUB_PATH"
-      - run: |
-          /usr/bin/python3 -m venv .venv-docs
-          .venv-docs/bin/python -m pip install --no-deps -r requirements-docs.txt
-      - run: .venv-docs/bin/zensical build --clean --strict
+      - name: Install documentation dependencies
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
+        run: |
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/docs-venv"
+          "$RUNNER_TEMP/docs-venv/bin/pip" install --no-deps -r requirements-docs.txt
+      - name: Build documentation
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
+        run: '"$RUNNER_TEMP/docs-venv/bin/zensical" build --clean --strict'
+      - name: Set Pages artifact name
+        id: pages-artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.main-head.outputs.current == 'true'
+        run: echo "name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5.0.0
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.main-head.outputs.current == 'true'
         with:
           path: site
+          name: ${{ steps.pages-artifact.outputs.name }}
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
+      contents: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
+      - name: Check current main head
+        id: main-head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_main="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$GITHUB_SHA" == "$current_main" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: steps.main-head.outputs.current == 'true'
         uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
