@@ -2,7 +2,8 @@ name: Zensical
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'README.md'
       - 'docs/**'
@@ -32,6 +33,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
