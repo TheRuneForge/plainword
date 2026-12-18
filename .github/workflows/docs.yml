@@ -3,7 +3,7 @@ name: Documentation
 on:
   pull_request:
     branches: [dev, main]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/docs.yml'
       - 'docs/**'
@@ -52,7 +52,7 @@ jobs:
         if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
         run: |
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends --allow-downgrades             'python3=3.14.*'             'python3.14=3.14.*'             'python3.14-minimal=3.14.*'             'libpython3.14-minimal=3.14.*'             'libpython3.14-stdlib=3.14.*'             'python3-venv=3.14.*'             'python3.14-venv=3.14.*'
+          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends python3 python3-venv
           echo /usr/bin >> "$GITHUB_PATH"
       - name: Install documentation dependencies
         if: github.event_name != 'push' || github.ref != 'refs/heads/main' || steps.main-head.outputs.current == 'true'
