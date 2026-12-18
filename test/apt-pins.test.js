@@ -10,6 +10,7 @@ const tracked = execFileSync("git", ["ls-files", "-z"], {
 }).split("\0").filter(Boolean);
 
 const SOURCES = new Map([
+  [".github/workflows/dependabot-automerge.yml", readFileSync(".github/workflows/dependabot-automerge.yml", "utf8")],
   [".github/dependabot.yml", readFileSync(".github/dependabot.yml", "utf8")],
   [".github/workflows/ci.yml", readFileSync(".github/workflows/ci.yml", "utf8")],
   [".github/workflows/docs.yml", readFileSync(".github/workflows/docs.yml", "utf8")],
