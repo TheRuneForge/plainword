@@ -13,18 +13,16 @@ const render = (...args) =>
   });
 const tempDir = () => mkdtempSync(join(tmpdir(), "plainword-render-"));
 
-// build/ may hold someone's work: tests use a unique directory inside it and remove
-// only that, plus build/ itself if the test created it.
+// Each test uses a unique fixture under build/ and removes only that fixture.
 const build = join(root, "build");
 function inBuild(run) {
-  const existed = existsSync(build);
   mkdirSync(build, { recursive: true, mode: 0o700 });
   const fixture = mkdtempSync(join(build, "fixture-"));
   try {
     return run(fixture);
   } finally {
+    // Each test owns its unique fixture, never the shared build/ parent.
     rmSync(fixture, { recursive: true, force: true });
-    if (!existed) rmSync(build, { recursive: true, force: true });
   }
 }
 
@@ -128,20 +126,18 @@ test("refuses an overlay that is outside the allowed directories or a symbolic l
   }
 });
 
-test("refuses a symbolic link as the allowed output root", (t) => {
-  if (existsSync(build)) return t.skip("build/ already exists");
-  const dir = tempDir();
-  const elsewhere = join(dir, "elsewhere");
+test("refuses a symbolic link as the allowed output root", () => {
+  const repo = scaffoldRepo();
+  const elsewhere = join(repo, "elsewhere");
   mkdirSync(join(elsewhere, "site"), { recursive: true });
   writeFileSync(join(elsewhere, "site", "keep.txt"), "keep");
   try {
-    symlinkSync(elsewhere, build);
-    const result = render(join(build, "site"));
+    symlinkSync(elsewhere, join(repo, "build"));
+    const result = renderIn(repo, join(repo, "build", "site"));
     assert.notEqual(result.status, 0);
     assert.equal(existsSync(join(elsewhere, "site", "keep.txt")), true);
   } finally {
-    rmSync(build, { force: true });
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
   }
 });
 

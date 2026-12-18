@@ -10,14 +10,13 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 // The tool only writes below the working directory; build/ is where generated output goes.
 const build = join(root, "build");
 function inBuild(run) {
-  const existed = existsSync(build);
   mkdirSync(build, { recursive: true, mode: 0o700 });
   const fixture = mkdtempSync(join(build, "docs-test-"));
   try {
     return run(fixture);
   } finally {
+    // Each test owns its unique fixture, never the shared build/ parent.
     rmSync(fixture, { recursive: true, force: true });
-    if (!existed) rmSync(build, { recursive: true, force: true });
   }
 }
 const docsSite = (...args) => spawnSync("node", ["tools/docs-site.mjs", ...args], { cwd: root, encoding: "utf8" });
