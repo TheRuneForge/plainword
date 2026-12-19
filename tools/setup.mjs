@@ -59,7 +59,7 @@ export function realRun(command, args, { cwd, env }) {
   return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: `${result.stderr ?? ""}${result.error?.message ?? ""}` };
 }
 
-const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
+const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCodePoint(27) + String.raw`\[[0-9;]*m`, "g");
 const redact = (text, token) => text.split(token).join("***").replace(ANSI_ESCAPE_PATTERN, "");
 const lastLines = (text, count = 12) => text.trim().split("\n").slice(-count).join("\n");
 

@@ -208,8 +208,8 @@ test("a failed create that another build won is recovered by looking the databas
 test("a network failure is reported without the token", async (t) => {
   const h = harness(t);
   await assert.rejects(
-    setup({ argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, fetch: async () => { throw new Error(`boom ${TOKEN}`); }, say() {}, root, outDir: h.outDir }),
-    (error) => /boom \*\*\*/.test(error.message) && !error.message.includes(TOKEN),
+    setup({ argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, fetch: async () => { throw new Error(`boom ${TOKEN} \x1b[31mred\x1b[0m`); }, say() {}, root, outDir: h.outDir }),
+    (error) => error.message.includes("boom *** red") && !error.message.includes(TOKEN) && !error.message.includes("\x1b"),
   );
 });
 
