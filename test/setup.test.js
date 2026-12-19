@@ -208,8 +208,8 @@ test("a failed create that another build won is recovered by looking the databas
 test("a network failure is reported without the token", async (t) => {
   const h = harness(t);
   await assert.rejects(
-    setup({ argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, fetch: async () => { throw new Error(`boom ${TOKEN}`); }, say() {}, root, outDir: h.outDir }),
-    (error) => /boom \*\*\*/.test(error.message) && !error.message.includes(TOKEN),
+    setup({ argv: ["--check"], env: { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, fetch: async () => { throw new Error(`boom ${TOKEN} \x1b[31mred\x1b[0m`); }, say() {}, root, outDir: h.outDir }),
+    (error) => error.message.includes("boom *** red") && !error.message.includes(TOKEN) && !error.message.includes("\x1b"),
   );
 });
 
@@ -567,7 +567,7 @@ test("npm install runs --postinstall only inside Workers Builds, and does not ne
   assert.match(scripts.postinstall, /tools\/setup\.mjs.*--postinstall/);
 });
 
-test("exactly one of --workers-build, --preview and --check is accepted", async (t) => {
+test("exactly one of --workers-build, --preview and --check is accepted", async () => {
   for (const argv of [["--preview", "--workers-build"], ["--preview", "--check"], ["--postinstall", "--preview"], []]) {
     await assert.rejects(setup({ argv, env: {} }), /exactly one/);
   }

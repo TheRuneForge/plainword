@@ -59,7 +59,8 @@ export function realRun(command, args, { cwd, env }) {
   return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: `${result.stderr ?? ""}${result.error?.message ?? ""}` };
 }
 
-const redact = (text, token) => text.split(token).join("***").replace(/\x1b\[[0-9;]*m/g, "");
+const ANSI_ESCAPE_PATTERN = new RegExp(String.fromCodePoint(27) + String.raw`\[[0-9;]*m`, "g");
+const redact = (text, token) => text.split(token).join("***").replace(ANSI_ESCAPE_PATTERN, "");
 const lastLines = (text, count = 12) => text.trim().split("\n").slice(-count).join("\n");
 
 // Settings that end up inside quoted strings of wrangler.jsonc, JavaScript or an
@@ -102,7 +103,8 @@ function checkSettings(get, build) {
   const alias = domainToASCII(checked.get("ALIAS_HOST"));
   if (checked.get("ALIAS_HOST") !== "" && !ALIAS_AS_ASCII.test(alias)) throw new SetupError("ALIAS_HOST is not a valid host name.");
   // Shown as text on the page.
-  if (/[\u0000-\u001f\u007f<>]/.test(get("SITE_FAMILY"))) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
+  const siteFamily = get("SITE_FAMILY");
+  if ([...siteFamily].some((char) => { const code = char.codePointAt(0); return code < 32 || code === 127; }) || /[<>]/.test(siteFamily)) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
   return checked;
 }
 
@@ -256,9 +258,9 @@ export function checkRenderedBindings(outDir, database) {
 }
 
 // The optional documentation under /docs needs Python 3.11.5+ with venv and ensurepip.
-function buildDocs({ run, say, root, outDir, env }) {
+function buildDocs({ run, say, outDir, env }) {
   if (env.WORKERS_CI && env.WORKERS_CI_BRANCH && env.WORKERS_CI_BRANCH !== PRODUCTION_BRANCH) {
-    say("Skipping the optional /docs bundle in a Worker preview build; Zensical.yml validates and publishes the documentation separately.");
+    say("Skipping the optional /docs bundle in a Worker preview build; docs.yml validates and publishes the documentation separately.");
     return;
   }
   const path = env.PATH ?? "";

@@ -224,7 +224,7 @@ if (overlayArg) {
     try {
       readdirSync(checked);
     } catch (error) {
-      throw new Error(`The overlay directory cannot be read: ${error.code}`);
+      throw new Error(`The overlay directory cannot be read: ${error.code}`, { cause: error });
     }
     overlay = checked;
   }

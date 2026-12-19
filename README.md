@@ -19,8 +19,12 @@ A GitHub or GitLab account is only needed for the last one. For the first two, d
 ### Docker
 
 ```sh
-ADMIN_TOKEN='a-long-random-string' docker compose up -d
+(umask 077; printf 'ADMIN_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env)
+chmod 600 .env
+docker compose up -d
 ```
+
+Run the first command only once, if `.env` does not already contain `ADMIN_TOKEN`; keep that value for later restarts. Sign in at `/admin` with the value saved in `.env`.
 
 Open <http://localhost:8787>. The review queue is at `/admin`; sign in there with the token. The database is kept in the `data` volume. Set `PUBLIC_HOST` to serve it under another host name, and `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to let visitors suggest terms. Instead of typing the values on the command line you can put them in a file named `.env` next to `compose.yaml`; git ignores it.
 
@@ -165,16 +169,16 @@ The output directory must be `build` (or `dist`, `site-docs`, `.wrangler`) in th
 - `src/index.js` is the Worker entry point: routing, protection of `/admin` and the response policy (`src/response-policy.js`). `src/worker.js` holds the public terms and the review flow.
 - `public/` holds the static pages (home page, admin, PWA files and themes).
 - `migrations/` holds the D1 migrations in order, `wrangler.jsonc` the Worker configuration with `__NAME__` placeholders and `cloudflare.example.env` the names of all values.
-- `tools/` has `deploy.sh`, `render.mjs`, `check-addresses.mjs` and the documentation tools (`docs-site.mjs`, `docs-cloudflare.sh`); `scripts/check-production-domain.mjs` checks the production domain.
+- `tools/` has `deploy.sh`, `render.mjs`, `check-addresses.mjs` and the documentation tools (`docs-cloudflare.sh`); `scripts/check-production-domain.mjs` checks the production domain.
 - `test/` holds the tests for `node --test`. `.githooks/pre-push` runs the tests, the deployment dry run and the address check before a push (enable it with `git config core.hooksPath .githooks`).
-- `docker/` and `Dockerfile` run the app in a container. The documentation is written in English; `docs/sv` is the Swedish copy and `site-docs/` the generated documentation site.
+- `docker/` and `Dockerfile` run the app in a container. The documentation is written in English; `docs/sv` is the Swedish copy and `site/` the generated documentation site.
 
 ## Continuous integration
 
 | Workflow | Runs on | What it does |
 |---|---|---|
 | `ci.yml` | non-Draft pull requests targeting `main`, excluding Markdown- and docs-only changes | Runs npm tests and coverage, dry-runs deployment, and checks addresses |
-| `Zensical.yml` | documentation pull requests targeting `main`; documentation-input pushes to `main` | Builds the documentation with Zensical in an isolated Python environment and publishes it to GitHub Pages from `main` |
+| `docs.yml` | non-Draft pull requests changing `docs/**`, `zensical.toml`, `requirements-docs.txt` or this workflow; matching pushes to `main`; manual dispatch | Builds with Zensical in the repository-local `.venv-docs/`; publishes to GitHub Pages only from `main` |
 
 Action versions and resolved commit SHAs are recorded in `.github/workflows/actions.lock`. The runners are `ubuntu-latest` (Ubuntu 26.04), and Node.js, npm and Python come from Ubuntu APT without manual version pins; Zensical and its Python dependencies are pinned separately in `requirements-docs.txt`. Merging uses GitHub auto-merge with squash; there is no merge queue. A PR needs a completed CodeRabbit review of its current head and all checks and reviews required by the repository rulesets. Dependabot and repository rules are described in `docs/agents/repository-automation.md`.
 

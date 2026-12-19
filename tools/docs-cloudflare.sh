@@ -10,7 +10,6 @@ if [ ! -x .venv-docs/bin/zensical ]; then
   python3 -m venv .venv-docs
   .venv-docs/bin/python -m pip install --disable-pip-version-check -r requirements-docs.txt
 fi
-node tools/docs-site.mjs
 .venv-docs/bin/zensical build --clean
 rm -rf "$dir/docs"
 cp -r site "$dir/docs"

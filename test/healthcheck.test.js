@@ -39,7 +39,7 @@ async function check(t, status) {
   }
   try {
     const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
-    return await new Promise((done) => child.on("exit", done));
+    return await new Promise((done) => { child.on("exit", done); });
   } finally {
     server.close();
   }
@@ -65,5 +65,5 @@ test("nothing listening on the port is not healthy", async (t) => {
   });
   if (!free || existsSync("/tmp/wrangler-port")) return t.skip("port 8787 is in use");
   const child = spawn("node", ["docker/healthcheck.mjs"], { cwd: root, stdio: "ignore" });
-  assert.equal(await new Promise((done) => child.on("exit", done)), 1);
+  assert.equal(await new Promise((done) => { child.on("exit", done); }), 1);
 });

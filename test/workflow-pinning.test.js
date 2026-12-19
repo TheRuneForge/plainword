@@ -30,7 +30,8 @@ test("workflows use at least one action", () => {
 
 test("every workflow action has an exact immutable resolution in actions.lock", () => {
   const lock = readFileSync(join(dir, "actions.lock"), "utf8");
-  const pattern = new RegExp("^    \x27([^\x27]+)\x27:\n        ref: \x27([^\x27]+)\x27\n        commit: \x27sha1-([0-9a-f]{40})\x27$", "gm");
+  const newline = String.fromCharCode(10);
+  const pattern = new RegExp("^    \x27([^\x27]+)\x27:" + newline + "        ref: \x27([^\x27]+)\x27" + newline + "        commit: \x27sha1-([0-9a-f]{40})\x27$", "gm");
   const resolutions = new Map([...lock.matchAll(pattern)].map(([, key, ref, sha]) => [key, { ref, sha }]));
   for (const item of uses) {
     const ref = item.slice(item.indexOf(": ") + 2);

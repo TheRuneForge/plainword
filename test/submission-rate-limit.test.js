@@ -22,12 +22,12 @@ function database() {
           return {
             async first() {
               const row = statement.get(...values);
-              await new Promise((resolve) => setImmediate(resolve));
+              await new Promise((resolve) => { setImmediate(resolve); });
               return row;
             },
             async run() {
               const { changes } = statement.run(...values);
-              await new Promise((resolve) => setImmediate(resolve));
+              await new Promise((resolve) => { setImmediate(resolve); });
               return { meta: { changes } };
             },
           };
