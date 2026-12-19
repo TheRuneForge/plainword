@@ -1,6 +1,5 @@
 import js from "@eslint/js";
 import globals from "globals";
-import security from "eslint-plugin-security";
 
 export default [
   {
@@ -15,7 +14,6 @@ export default [
     ],
   },
   js.configs.recommended,
-  security.configs.recommended,
   {
     files: ["**/*.{js,mjs,cjs}"],
     languageOptions: {

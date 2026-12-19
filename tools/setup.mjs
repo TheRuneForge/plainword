@@ -104,7 +104,7 @@ function checkSettings(get, build) {
   if (checked.get("ALIAS_HOST") !== "" && !ALIAS_AS_ASCII.test(alias)) throw new SetupError("ALIAS_HOST is not a valid host name.");
   // Shown as text on the page.
   const siteFamily = get("SITE_FAMILY");
-  if ([...siteFamily].some((char) => { const code = char.charCodeAt(0); return code < 32 || code === 127; }) || /[<>]/.test(siteFamily)) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
+  if ([...siteFamily].some((char) => { const code = char.codePointAt(0); return code < 32 || code === 127; }) || /[<>]/.test(siteFamily)) throw new SetupError("SITE_FAMILY may not contain line breaks, control characters, < or >.");
   return checked;
 }
 
