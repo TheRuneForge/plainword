@@ -1,25 +1,55 @@
-# Repository conventions
+# REPO.md
 
-## Documentation language
+Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGENTS.md`.
 
-- Write and maintain documentation in English and Swedish.
-- Keep the Swedish version under `/sv`, mirroring the English documentation structure where practical.
-- Keep both language versions aligned when documentation changes; do not leave one language stale.
+## Om repositoryt
 
-## Documentation tooling
+Plainword är en svensk referens för klarspråk som jämför vardaglig och officiell eller juridisk användning av ord. Applikationen är en Cloudflare Worker med D1; den kan köras i Docker eller på Cloudflare.
 
-- Use Zensical to build and serve the repository documentation.
-- Keep Zensical and its complete dependency set pinned in `requirements-docs.txt`.
-- Install the pinned documentation toolchain into the ignored repository-local `.venv-docs/`; do not install it into the system Python environment or mix it with application dependencies.
-- Python and the virtual-environment support must come from the repository's supported Ubuntu environment. Do not introduce a separate Python toolchain manager or an unpinned documentation dependency.
-- Keep documentation build configuration and navigation in the repository. Validate both language versions with the same documentation build.
+- Språk och runtime: JavaScript, Node.js ESM, Cloudflare Workers.
+- Paket: `plainword`; `package-lock.json` är incheckad.
+- Standardbranch: `main`.
+- Databasmigreringar: `migrations/`.
+- Worker-konfiguration: `wrangler.jsonc`.
 
-## Package installation policy
+## Struktur
 
-- Zensical 0.1.6 is the sole PyPI exception to the APT-only package requirement. Install it and its complete pinned dependency set only in `.venv-docs/`, using `requirements-docs.txt`.
-- Python and virtual-environment support must come from Ubuntu APT. Do not generalize the Zensical exception to any other package or tool.
-- Do not bypass dependency, license or security-policy findings; report them and wait for an owner decision when an exception is needed.
+| Sökväg | Innehåll |
+|---|---|
+| `src/worker.js` | Worker och HTTP-rutter. |
+| `public/` | Webbläsarens HTML, CSS och JavaScript. |
+| `migrations/` | D1-schema och migreringar. |
+| `docker/`, `Dockerfile`, `compose.yaml` | Containerbygge och körning. |
+| `tools/` | Konfiguration, rendering, adresser och deploy-hjälpmedel. |
+| `test/` | Node.js-tester. |
+| `site-docs/`, `zensical.toml` | Dokumentationskällor och navigation. |
+| `requirements-docs.txt` | Låsta dokumentationsberoenden. |
+| `.github/` | CI, dokumentation, release-please och Actions Lock. |
 
-## Repository-specific guidance
+## Lokala kontroller
 
-- Keep this file focused on repository facts, conventions, architecture and documentation/tooling requirements. Agent behavior and task execution rules belong in `AGENTS.md`.
+Kör från repositoryts rot:
+
+```sh
+npm ci
+npm run test:coverage
+sh tools/deploy.sh cloudflare.example.env --dry-run
+node tools/check-addresses.mjs
+```
+
+Dokumentationswebbplatsen byggs genom att först sammanställa källorna och sedan köra Zensical:
+
+```sh
+node tools/docs-site.mjs
+.venv-docs/bin/zensical build --clean --strict
+```
+
+Skapa `.venv-docs` enligt repositoryts dokumentationsberoenden innan byggkommandot används. `site/`, `site-docs/` och lokala miljöfiler är genererade eller lokala artefakter.
+
+## Konfiguration och beroenden
+
+- `cloudflare.example.env` är en mall; lägg aldrig riktiga tokens eller kontouppgifter i den.
+- `wrangler.jsonc` innehåller Worker-inställningar och platshållare.
+- `package-lock.json` styr Node-beroenden. Använd `npm ci` för reproducerbar installation.
+- `requirements-docs.txt` styr dokumentationsverktygen.
+- `CHANGELOG.md` hanteras av release-please och redigeras inte manuellt.
