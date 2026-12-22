@@ -19,6 +19,16 @@ if [ "${#ADMIN_TOKEN}" -lt 32 ]; then
   echo "ADMIN_TOKEN must be at least 32 characters (for example: openssl rand -hex 32)." >&2
   exit 1
 fi
+# The secrets are written unquoted to an env file, where these characters would
+# cut or change the value and leave a much shorter secret in use.
+for name in ADMIN_TOKEN RATE_LIMIT_KEY TURNSTILE_SECRET; do
+  case "$(printenv "$name" || true)" in
+    *[[:space:]\#\$\'\"\`\\]*)
+      echo "$name must not contain spaces, quotes, '#', '\$', backticks or backslashes." >&2
+      exit 1
+      ;;
+  esac
+done
 # Separate key for the rate-limit identity; a random one is used when none is set.
 : "${RATE_LIMIT_KEY:=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 export RATE_LIMIT_KEY
@@ -43,6 +53,10 @@ for name in ADMIN_TOKEN RATE_LIMIT_KEY CLIENT_IP_HEADER TURNSTILE_SECRET TURNSTI
   value=$(printenv "$name" || true)
   [ -n "$value" ] && printf '%s=%s\n' "$name" "$value" >>"$vars"
 done
+
+# wrangler dev otherwise serves /cdn-cgi/explorer, which reads and writes the
+# database without any sign-in.
+export X_LOCAL_EXPLORER=false
 
 cd "$site"
 npx wrangler d1 migrations apply DB --local --persist-to /data

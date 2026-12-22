@@ -19,7 +19,8 @@ A GitHub or GitLab account is only needed for the last one. For the first two, d
 ### Docker
 
 ```sh
-ADMIN_TOKEN='a-long-random-string' docker compose up -d
+echo "ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env
+docker compose up -d
 ```
 
 Open <http://localhost:8787>. The review queue is at `/admin`; sign in there with the token. The database is kept in the `data` volume. Set `PUBLIC_HOST` to serve it under another host name, and `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to let visitors suggest terms. Instead of typing the values on the command line you can put them in a file named `.env` next to `compose.yaml`; git ignores it.

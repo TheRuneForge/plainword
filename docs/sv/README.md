@@ -19,7 +19,8 @@ Ett GitHub- eller GitLab-konto behövs bara för det sista. För de två första
 ### Docker
 
 ```sh
-ADMIN_TOKEN='en-lång-slumpad-sträng' docker compose up -d
+echo "ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env
+docker compose up -d
 ```
 
 Öppna <http://localhost:8787>. Granskningskön finns på `/admin`; logga in där med token. Databasen sparas i volymen `data`. Sätt `PUBLIC_HOST` för att köra under ett annat värdnamn, och `TURNSTILE_SITE_KEY` och `TURNSTILE_SECRET` för att besökare ska kunna föreslå ord. I stället för att skriva värdena på kommandoraden kan du lägga dem i en fil med namnet `.env` bredvid `compose.yaml`; git ignorerar den.
