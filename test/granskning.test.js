@@ -135,3 +135,7 @@ test("primary buttons have readable text in every theme", () => {
   }
   for (const page of ["public/admin.html", "public/index.html"]) assert.doesNotMatch(read(page), /^\s*color: #fff;/m);
 });
+
+test("the image drops the unused pebble binary from the base image", () => {
+  assert.match(read("Dockerfile"), /^RUN rm -f \/usr\/bin\/pebble$/m);
+});
