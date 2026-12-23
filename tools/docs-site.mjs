@@ -28,6 +28,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { basename, dirname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 
 const isWithin = (path, root) => {
@@ -112,13 +113,22 @@ if (outputStat && !outputStat.isDirectory()) {
 }
 const protectedRoots = [
   ".claude", ".git", ".github", "apps", "docker", "docs", "kontakter",
-  "migrations", "node_modules", "packages", "test", "tools",
+  "migrations", "node_modules", "packages", "public", "scripts", "src", "test", "tools", ".githooks", ".venv-docs", ".wrangler",
 ].flatMap((path) => {
   const absolute = resolve(root, path);
   return existsSync(absolute) ? [absolute, realpathSync.native(absolute)] : [absolute];
 });
 if (protectedRoots.some((path) => out === path || isWithin(out, path) || isWithin(path, out))) {
   throw new Error("output directory must not overlap source directories");
+}
+// Katalogen töms nedan och får därför inte innehålla något som Git sparar. Utan en
+// Git-utcheckning (nedladdad ZIP) är listan ovan det enda skyddet.
+const tracked = spawnSync("git", ["ls-files", "--", out], { cwd: root, encoding: "utf8" });
+if (tracked.status !== 0 && existsSync(resolve(root, ".git"))) {
+  throw new Error("cannot ask Git which files are tracked; nothing was removed");
+}
+if (tracked.status === 0 && tracked.stdout.trim()) {
+  throw new Error("output directory holds files tracked by Git");
 }
 const config = readFileSync("zensical.toml", "utf8");
 const repoUrl = config.match(/^repo_url\s*=\s*"([^"]+)"/m)?.[1];

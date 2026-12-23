@@ -15,6 +15,7 @@
   --institution-bg: rgba(45, 155, 255, 0.11);
   --institution-line: rgba(45, 155, 255, 0.34);
   --accent: #24e7e8;
+  --on-accent: #04070e;
   --accent-bg: rgba(36, 231, 232, 0.08);
   --gap: rgba(119, 87, 255, 0.09);
   --gap-line: rgba(119, 87, 255, 0.34);
@@ -59,6 +60,7 @@
   --institution-bg: #152129;
   --institution-line: #344852;
   --accent: #a6bec9;
+  --on-accent: #080b09;
   --accent-bg: #152129;
   --gap: #171f19;
   --gap-line: #3b493e;
@@ -84,6 +86,7 @@
   --institution-bg: #0d0f10;
   --institution-line: #34383b;
   --accent: #aeb4b8;
+  --on-accent: #000;
   --accent-bg: #0d0f10;
   --gap: #0d0d0d;
   --gap-line: #333;

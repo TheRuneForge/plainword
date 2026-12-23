@@ -13,6 +13,7 @@
         --muted: #5b625f;
         --line: #d8dad3;
         --accent: #2d3f69;
+        --on-accent: #fff;
         --danger: #8a2e2e;
       }
       @media (prefers-color-scheme: dark) {
@@ -23,6 +24,7 @@
           --muted: #a9afa8;
           --line: #2a3138;
           --accent: #9aaddc;
+          --on-accent: #12161a;
           --danger: #ed8d8d;
         }
       }
@@ -92,7 +94,7 @@
       .tab.active {
         border-color: var(--accent);
         background: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
       }
       .btn.reject {
         border-color: var(--danger);

@@ -13,7 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN mkdir -p /data && chown ubuntu:ubuntu /data /srv
-USER ubuntu
+USER 1000:1000
 VOLUME /data
 EXPOSE 8787
 # Node asks the app (the image has no curl); the script reads the port the entrypoint wrote

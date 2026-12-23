@@ -12,5 +12,5 @@ if [ ! -x .venv-docs/bin/zensical ]; then
 fi
 node tools/docs-site.mjs
 .venv-docs/bin/zensical build --clean
-rm -rf "$dir/docs"
-cp -r site "$dir/docs"
+rm -rf "${dir}/docs"
+cp -r site "${dir}/docs"

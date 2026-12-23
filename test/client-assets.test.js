@@ -18,7 +18,7 @@ test("public and admin application code is served as external first-party assets
   assert.doesNotMatch(index, /<script>(?:.|\n)*?<\/script>/i);
   assert.doesNotMatch(admin, /<script>(?:.|\n)*?<\/script>/i);
   assert.match(app, /loadTerms\(\)/);
-  assert.match(adminApp, /async function loadAll\(\)/);
+  assert.match(adminApp, /async function loadAll\(/);
 });
 
 test("CSP uses a nonce and explicitly allows Turnstile without unsafe-inline scripts", () => {

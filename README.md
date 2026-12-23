@@ -19,11 +19,11 @@ A GitHub or GitLab account is only needed for the last one. For the first two, d
 ### Docker
 
 ```sh
-echo "ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env
+grep -qs '^ADMIN_TOKEN=.' .env || { t=$(openssl rand -hex 32) && (umask 077; printf '\nADMIN_TOKEN=%s\n' "$t" >> .env); }
 docker compose up -d
 ```
 
-Open <http://localhost:8787>. The review queue is at `/admin`; sign in there with the token. The database is kept in the `data` volume. Set `PUBLIC_HOST` to serve it under another host name, and `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to let visitors suggest terms. Instead of typing the values on the command line you can put them in a file named `.env` next to `compose.yaml`; git ignores it.
+Open <http://localhost:8787>. The review queue is at `/admin`; sign in there with the token. The database is kept in the `data` volume. Set `PUBLIC_HOST` to serve it under another host name, and `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to let visitors suggest terms. Put these values in the file named `.env` next to `compose.yaml`; git ignores it. The limit on suggestions is only reliable behind a reverse proxy that overwrites the `CF-Connecting-IP` header with the visitor's address, or that overwrites another header which you name in `CLIENT_IP_HEADER`. Without that, also when the port is opened directly, a visitor can get around the limit.
 
 The port is published on this machine only. To reach the app from other machines, put a reverse proxy with HTTPS in front of it; `BIND_ADDRESS=0.0.0.0` publishes the port on every network interface without encryption, so use that on a trusted network only. Use Docker Engine 28.3.3 or later; older versions let other hosts on the same network reach ports published on 127.0.0.1.
 
