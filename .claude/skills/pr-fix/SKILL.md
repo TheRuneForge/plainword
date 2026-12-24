@@ -1,15 +1,15 @@
 ---
 name: pr-fix
-description: Fix review findings or failing CI on a pull request following the working rules in CLAUDE.md.
+description: Rätta granskningsfynd eller misslyckad CI på en pull request enligt arbetsreglerna i CLAUDE.md.
 disable-model-invocation: true
 ---
 
-Fix the findings or failing checks on the given pull request.
+Rätta fynden eller de misslyckade kontrollerna på den angivna pull requesten.
 
-1. Read every open review thread and the failing CI logs.
-2. Find the root cause and the whole class of problem it belongs to.
-3. Read the entire affected file, not only the flagged lines.
-4. Add a test for every case found. Each new test must fail without the fix.
-5. Review the full diff, run the full test suite (`npm test`), then push once.
-6. Enable auto-merge on the pull request.
-7. Never dismiss a code scanning alert or resolve a security finding to get green. Never merge manually.
+1. Läs varje öppen granskningstråd och loggarna från misslyckad CI.
+2. Hitta grundorsaken och hela den klass av problem den tillhör.
+3. Läs hela den berörda filen, inte bara de flaggade raderna.
+4. Lägg till ett test för varje hittat fall. Varje nytt test måste misslyckas utan rättningen.
+5. Granska hela diffen, kör hela testsviten (`npm test`) och pusha sedan en gång.
+6. Aktivera auto-merge på pull requesten.
+7. Avfärda aldrig ett larm från code scanning och lös aldrig ett säkerhetsfynd för att få grönt. Merga aldrig för hand.

@@ -7,8 +7,7 @@
 //
 // README.md becomes the start page and docker/README.md the Docker page; docs/
 // is included as it is.
-// The documentation is written in English. docs/sv/ is the Swedish copy: sv/README.md mirrors
-// README.md, and the other pages of the copy keep the file names of the English ones.
+// The documentation is written in Swedish.
 // Links between those files are rewritten to the pages they become, and links
 // to anything else in the repo point to the file on GitHub, so every link works
 // on the site and in the wiki. The repo address is repo_url in zensical.toml,
@@ -147,15 +146,8 @@ const walk = (dir) => {
 };
 if (existsSync("docs")) walk("docs");
 
-// Wiki page names are flat: the nav title with spaces as hyphens. The Swedish copy in
-// docs/sv/ gets a "Svenska-" prefix so its pages never collide with the English ones
-// (both have a Home and a Docker page, for example).
-const wikiName = (page) => {
-  const title = titles.get(page) ?? posix.basename(page, ".md");
-  // The Swedish start page is titled "Svenska" already.
-  const prefix = page.startsWith("sv/") && !title.startsWith("Svenska") ? "Svenska-" : "";
-  return (prefix + title).replace(/[\s/]+/g, "-");
-};
+// Wiki page names are flat: the nav title with spaces as hyphens.
+const wikiName = (page) => (titles.get(page) ?? posix.basename(page, ".md")).replace(/[\s/]+/g, "-");
 const onWiki = (page) => page.endsWith(".md");
 
 const link = (src, dst, target) => {
@@ -209,15 +201,15 @@ if (wiki) {
     .filter((page) => [...pages.values()].includes(page))
     .map((page) => {
       const title = page === "index.md" ? "Start" : titles.get(page);
-      return `- [${page.startsWith("sv/") && !title.startsWith("Svenska") ? `Svenska: ${title}` : title}](${wikiName(page)})`;
+      return `- [${title}](${wikiName(page)})`;
     });
   writeFileSync(
     posix.join(out, "_Sidebar.md"),
-    [...menu, `- [Source code on GitHub](${repoUrl}#readme)`, ""].join("\n"),
+    [...menu, `- [Källkod på GitHub](${repoUrl}#readme)`, ""].join("\n"),
   );
   writeFileSync(
     posix.join(out, "_Footer.md"),
-    `This wiki is generated from the [repository](${repoUrl}) (\`README.md\`, \`docker/README.md\` and \`docs/\`) by \`node tools/docs-site.mjs --wiki\`. Change the files there; changes made here are overwritten.\n`,
+    `Wikin genereras från [repot](${repoUrl}) (\`README.md\`, \`docker/README.md\` och \`docs/\`) med \`node tools/docs-site.mjs --wiki\`. Ändra filerna där; ändringar här skrivs över.\n`,
   );
 }
 console.log(`${out}/: ${count} pages`);

@@ -1,128 +1,125 @@
-# Contributor Covenant Code of Conduct
+# Uppförandekod för Contributor Covenant
 
-## Our Pledge
+## Vårt löfte
 
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, religion, or sexual identity
-and orientation.
+Vi som medlemmar, bidragsgivare och ledare lovar att göra deltagandet i vår
+gemenskap till en upplevelse fri från trakasserier för alla, oavsett ålder,
+kroppsstorlek, synlig eller osynlig funktionsnedsättning, etnicitet, könets
+kännetecken, könsidentitet och könsuttryck, erfarenhetsnivå, utbildning,
+socioekonomisk status, nationalitet, utseende, ras, religion eller sexuell
+identitet och läggning.
 
-We pledge to act and interact in ways that contribute to an open, welcoming,
-diverse, inclusive, and healthy community.
+Vi lovar att agera och bemöta varandra på sätt som bidrar till en öppen,
+välkomnande, mångsidig, inkluderande och sund gemenskap.
 
-## Our Standards
+## Våra normer
 
-Examples of behavior that contributes to a positive environment for our
-community include:
+Exempel på beteenden som bidrar till en positiv miljö i vår gemenskap:
 
-* Demonstrating empathy and kindness toward other people
-* Being respectful of differing opinions, viewpoints, and experiences
-* Giving and gracefully accepting constructive feedback
-* Accepting responsibility and apologizing to those affected by our mistakes,
-  and learning from the experience
-* Focusing on what is best not just for us as individuals, but for the
-  overall community
+* Visa empati och vänlighet mot andra
+* Respektera att andra har andra åsikter, synsätt och erfarenheter
+* Ge konstruktiv återkoppling och ta emot den väl
+* Ta ansvar, be dem som drabbats av våra misstag om ursäkt och lära av det
+  som hänt
+* Fokusera på vad som är bäst för hela gemenskapen, inte bara för oss själva
 
-Examples of unacceptable behavior include:
+Exempel på oacceptabla beteenden:
 
-* The use of sexualized language or imagery, and sexual attention or
-  advances of any kind
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or email
-  address, without their explicit permission
-* Other conduct which could reasonably be considered inappropriate in a
-  professional setting
+* Sexualiserat språk eller bildmaterial och sexuell uppmärksamhet eller
+  närmanden av något slag
+* Trollande, förolämpande eller nedsättande kommentarer samt personliga eller
+  politiska angrepp
+* Trakasserier, offentligt eller privat
+* Att publicera andras privata uppgifter, till exempel postadress eller
+  e-postadress, utan deras uttryckliga tillstånd
+* Annat uppträdande som rimligen kan anses olämpligt i ett yrkesmässigt
+  sammanhang
 
-## Enforcement Responsibilities
+## Ansvar för efterlevnad
 
-Community leaders are responsible for clarifying and enforcing our standards of
-acceptable behavior and will take appropriate and fair corrective action in
-response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful.
+Gemenskapens ledare ansvarar för att förtydliga och upprätthålla våra normer
+för acceptabelt beteende och vidtar lämpliga och rättvisa åtgärder mot
+beteenden som de bedömer som olämpliga, hotfulla, kränkande eller skadliga.
 
-Community leaders have the right and responsibility to remove, edit, or reject
-comments, commits, code, wiki edits, issues, and other contributions that are
-not aligned to this Code of Conduct, and will communicate reasons for moderation
-decisions when appropriate.
+Ledarna har rätt och skyldighet att ta bort, redigera eller avvisa kommentarer,
+commits, kod, wikiändringar, issues och andra bidrag som inte följer
+uppförandekoden, och meddelar skälen till sina modereringsbeslut när det är
+lämpligt.
 
-## Scope
+## Omfattning
 
-This Code of Conduct applies within all community spaces, and also applies when
-an individual is officially representing the community in public spaces.
-Examples of representing our community include using an official e-mail address,
-posting via an official social media account, or acting as an appointed
-representative at an online or offline event.
+Uppförandekoden gäller i alla gemenskapens utrymmen och även när någon
+officiellt företräder gemenskapen offentligt. Det kan till exempel vara att
+använda en officiell e-postadress, publicera via ett officiellt konto i sociala
+medier eller vara utsedd företrädare vid ett evenemang på nätet eller på plats.
 
-## Enforcement
+## Tillämpning
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
+Kränkande, trakasserande eller på annat sätt oacceptabelt beteende kan
+rapporteras till de ledare som ansvarar för efterlevnaden på
 security@denied.se.
-All complaints will be reviewed and investigated promptly and fairly.
+Alla anmälningar granskas och utreds skyndsamt och rättvist.
 
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
+Alla ledare är skyldiga att respektera integriteten och säkerheten för den som
+rapporterar en händelse.
 
-## Enforcement Guidelines
+## Riktlinjer för tillämpning
 
-Community leaders will follow these Community Impact Guidelines in determining
-the consequences for any action they deem in violation of this Code of Conduct:
+Gemenskapens ledare följer dessa riktlinjer om gemenskapspåverkan när de
+beslutar om konsekvenser för handlingar som de anser bryter mot
+uppförandekoden:
 
-### 1. Correction
+### 1. Rättelse
 
-**Community Impact**: Use of inappropriate language or other behavior deemed
-unprofessional or unwelcome in the community.
+**Påverkan på gemenskapen**: Olämpligt språkbruk eller annat beteende som
+anses oprofessionellt eller ovälkommet i gemenskapen.
 
-**Consequence**: A private, written warning from community leaders, providing
-clarity around the nature of the violation and an explanation of why the
-behavior was inappropriate. A public apology may be requested.
+**Konsekvens**: En privat, skriftlig varning från ledarna som förklarar vad
+överträdelsen bestod i och varför beteendet var olämpligt. En offentlig ursäkt
+kan begäras.
 
-### 2. Warning
+### 2. Varning
 
-**Community Impact**: A violation through a single incident or series
-of actions.
+**Påverkan på gemenskapen**: En överträdelse genom en enskild händelse eller en
+rad handlingar.
 
-**Consequence**: A warning with consequences for continued behavior. No
-interaction with the people involved, including unsolicited interaction with
-those enforcing the Code of Conduct, for a specified period of time. This
-includes avoiding interactions in community spaces as well as external channels
-like social media. Violating these terms may lead to a temporary or
-permanent ban.
+**Konsekvens**: En varning med följder om beteendet fortsätter. Ingen kontakt
+med de inblandade under en angiven tid, inte heller oombedd kontakt med dem som
+tillämpar uppförandekoden. Det gäller både gemenskapens utrymmen och externa
+kanaler som sociala medier. Bryts villkoren kan det leda till tillfällig eller
+permanent avstängning.
 
-### 3. Temporary Ban
+### 3. Tillfällig avstängning
 
-**Community Impact**: A serious violation of community standards, including
-sustained inappropriate behavior.
+**Påverkan på gemenskapen**: En allvarlig överträdelse av gemenskapens normer,
+bland annat ihållande olämpligt beteende.
 
-**Consequence**: A temporary ban from any sort of interaction or public
-communication with the community for a specified period of time. No public or
-private interaction with the people involved, including unsolicited interaction
-with those enforcing the Code of Conduct, is allowed during this period.
-Violating these terms may lead to a permanent ban.
+**Konsekvens**: Tillfällig avstängning från all slags kontakt och offentlig
+kommunikation med gemenskapen under en angiven tid. Ingen offentlig eller
+privat kontakt med de inblandade, inte heller oombedd kontakt med dem som
+tillämpar uppförandekoden, är tillåten under tiden. Bryts villkoren kan det
+leda till permanent avstängning.
 
-### 4. Permanent Ban
+### 4. Permanent avstängning
 
-**Community Impact**: Demonstrating a pattern of violation of community
-standards, including sustained inappropriate behavior,  harassment of an
-individual, or aggression toward or disparagement of classes of individuals.
+**Påverkan på gemenskapen**: Ett mönster av överträdelser av gemenskapens
+normer, bland annat ihållande olämpligt beteende, trakasserier av en enskild
+person eller aggression mot eller nedvärdering av grupper av människor.
 
-**Consequence**: A permanent ban from any sort of public interaction within
-the community.
+**Konsekvens**: Permanent avstängning från all offentlig kontakt inom
+gemenskapen.
 
-## Attribution
+## Erkännanden
 
-This Code of Conduct is adapted from the [Contributor Covenant][homepage],
-version 2.0, available at
+Uppförandekoden är en översatt anpassning av [Contributor Covenant][homepage],
+version 2.0, som finns på
 https://www.contributor-covenant.org/version/2/0/code_of_conduct.html.
 
-Community Impact Guidelines were inspired by [Mozilla's code of conduct
-enforcement ladder](https://github.com/mozilla/diversity).
+Riktlinjerna om gemenskapspåverkan är inspirerade av
+[Mozillas trappa för tillämpning av uppförandekoden](https://github.com/mozilla/diversity).
 
 [homepage]: https://www.contributor-covenant.org
 
-For answers to common questions about this code of conduct, see the FAQ at
-https://www.contributor-covenant.org/faq. Translations are available at
+Svar på vanliga frågor om uppförandekoden finns på
+https://www.contributor-covenant.org/faq. Översättningar finns på
 https://www.contributor-covenant.org/translations.

@@ -1,15 +1,14 @@
 [project]
 site_name = "Plainword"
-site_description = "A Swedish plain-language reference that compares everyday and official or legal use of terms."
+site_description = "Ett svenskt uppslagsverk som jämför hur ord används i vardagen och i myndighets- och juridiskt språk."
 repo_url = "https://github.com/TheRuneForge/plainword"
 docs_dir = "site-docs"
 nav = [
   { "Start" = "index.md" },
-  { "Svenska" = "sv/README.md" },
 ]
 
 [project.theme]
-language = "en"
+language = "sv"
 font = false
 features = [
   "content.code.copy",
@@ -22,10 +21,10 @@ features = [
 media = "(prefers-color-scheme: light)"
 scheme = "default"
 toggle.icon = "lucide/sun"
-toggle.name = "Switch to dark mode"
+toggle.name = "Byt till mörkt läge"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
-toggle.name = "Switch to light mode"
+toggle.name = "Byt till ljust läge"

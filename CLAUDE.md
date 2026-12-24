@@ -1,13 +1,13 @@
-# Working rules
+# Arbetsregler
 
-## Fixing review findings and failing CI
+## Rätta granskningsfynd och misslyckad CI
 
-A review finding or a CI failure is a symptom. Before pushing a fix:
+Ett granskningsfynd eller ett CI-fel är ett symptom. Innan du pushar en rättning:
 
-1. Find the root cause, and the whole class of problem it belongs to (for example "a path is checked before it is used", not just the line that was flagged).
-2. Read the entire affected file or function, not only the flagged lines, and look for the same class of mistake and its neighbours: symbolic links, check-then-use races, relative paths and the working directory, ordering of checks against side effects, empty and missing input, other platforms.
-3. Add a test for every case found, including the ones nobody flagged. A new test must fail without the fix.
-4. Run the full test suite, then push once with everything fixed. Do not push a fix to see whether the reviewer or CI accepts it.
-5. A fix is not done until CI is green and no review thread is open. Do not dismiss a code scanning alert or resolve a security finding to get there.
+1. Hitta grundorsaken och hela den klass av problem den tillhör (till exempel "en sökväg kontrolleras innan den används", inte bara den flaggade raden).
+2. Läs hela den berörda filen eller funktionen, inte bara de flaggade raderna, och leta efter samma slags misstag och dess släktingar: symboliska länkar, kapplöpningar mellan kontroll och användning, relativa sökvägar och arbetskatalogen, ordningen mellan kontroller och sidoeffekter, tom och saknad indata, andra plattformar.
+3. Lägg till ett test för varje hittat fall, även de ingen flaggade. Ett nytt test måste misslyckas utan rättningen.
+4. Kör hela testsviten och pusha sedan en gång med allt rättat. Pusha inte en rättning för att se om granskaren eller CI godtar den.
+5. En rättning är inte klar förrän CI är grön och ingen granskningstråd är öppen. Avfärda inte ett larm från code scanning och lös inte ett säkerhetsfynd för att komma dit.
 
-Feature and maintenance PRs target `main`; there is no intermediate `dev` branch. Keep a PR in Draft while work is in progress. Complete implementation, local validation, code review and security review before marking it Ready for review. GitHub enforces the reviews, Code Owner approvals, status checks and repository protections configured for the target branch; do not impose an additional vendor-specific review gate. After the PR is Ready, use squash auto-merge as prescribed in `AGENTS.md` and let GitHub wait for all required checks and reviews. Do not bypass protections, manually merge, add a merge queue, or push directly to `main`. GitHub automatically deletes merged PR branches. If a defect is found after merge, open a new corrective PR rather than rewriting shared history. Work on one PR at a time.
+PR:er för funktioner och underhåll riktas mot `main`; det finns ingen mellanliggande `dev`-gren. Håll en PR som Draft medan arbetet pågår. Gör klart implementation, lokal validering, kodgranskning och säkerhetsgranskning innan den markeras redo för granskning. GitHub upprätthåller de granskningar, godkännanden från Code Owners, statuskontroller och reposkydd som är konfigurerade för målgrenen; lägg inte till en egen leverantörsspecifik granskningsgrind. Använd squash-auto-merge enligt `AGENTS.md` när PR:en är redo och låt GitHub vänta in alla krav. Kringgå inte skydd, merga inte för hand, lägg inte till merge-kö och pusha inte direkt till `main`. GitHub tar automatiskt bort mergade PR-grenar. Hittas en defekt efter merge, öppna en ny rättande PR i stället för att skriva om delad historik. Arbeta med en PR i taget.

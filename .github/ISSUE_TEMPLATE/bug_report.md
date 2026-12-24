@@ -1,6 +1,6 @@
 ---
-name: Bug report
-about: Create a report to help us improve
+name: Buggrapport
+about: Skapa en rapport som hjälper oss att förbättra projektet
 title: ''
 labels: bug
 assignees: DataRunesmith, CampfireQueen
@@ -8,32 +8,32 @@ type: Bug
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Beskriv felet**
+En tydlig och kort beskrivning av vad felet är.
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Så återskapar du det**
+Steg för att återskapa beteendet:
+1. Gå till '...'
+2. Klicka på '....'
+3. Skrolla ned till '....'
+4. Se felet
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Förväntat beteende**
+En tydlig och kort beskrivning av vad du förväntade dig skulle hända.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Skärmbilder**
+Lägg till skärmbilder om de hjälper till att förklara problemet.
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
+**Dator (fyll i följande):**
+ - Operativsystem: [till exempel Ubuntu 26.04]
+ - Webbläsare: [till exempel Chrome, Safari]
+ - Version: [till exempel 22]
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+**Mobil (fyll i följande):**
+ - Enhet: [till exempel iPhone 16]
+ - Operativsystem: [till exempel iOS 26]
+ - Webbläsare: [till exempel inbyggd webbläsare, Safari]
+ - Version: [till exempel 26]
 
-**Additional context**
-Add any other context about the problem here.
+**Övrigt**
+Lägg till annan information om problemet här.
