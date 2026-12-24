@@ -1,4 +1,4 @@
-name: Zensical
+name: Dokumentation
 
 on:
   pull_request:
