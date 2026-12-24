@@ -22,58 +22,32 @@ function inBuild(run) {
 }
 const docsSite = (...args) => spawnSync("node", ["tools/docs-site.mjs", ...args], { cwd: root, encoding: "utf8" });
 
-test("the documentation is English first, with the Swedish copy in docs/sv", () => {
-  assert.ok(existsSync(join(root, "docs/sv/README.md")), "docs/sv/README.md is missing");
+test("the documentation is in Swedish, without a second language copy", () => {
+  assert.ok(!existsSync(join(root, "docs/sv")), "docs/sv is the old place of the Swedish copy");
   assert.ok(!existsSync(join(root, "docs/eng")), "docs/eng is the old place of the English copy");
-  assert.match(read("README.md"), /^# Plainword\n\nA Swedish plain-language reference/);
-  assert.match(read("docs/sv/README.md"), /^# Plainword\n/);
-  assert.match(read("docs/sv/README.md"), /## Kontinuerlig integration/);
-  assert.match(read("README.md"), /\[docs\/sv\/README\.md\]\(docs\/sv\/README\.md\)/);
-  assert.match(read("docs/sv/README.md"), /\[README\.md\]\(\.\.\/\.\.\/README\.md\)/);
+  assert.match(read("README.md"), /^# Plainword\n\nEtt svenskt uppslagsverk/);
+  assert.match(read("README.md"), /## Kontinuerlig integration/);
+  assert.match(read("README.md"), /Node\.js 22 eller senare/);
 });
 
-// The code spans of a document: commands, paths and names. They are the same in both languages
-// apart from the placeholder syntax (__NAME__ and __NAMN__).
-function codeSpans(path) {
-  const text = read(path).replace(/```[\s\S]*?```/g, "");
-  return [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].replace("__NAMN__", "__NAME__")).sort();
-}
-
-test("both languages have the same headings in the same order and the same code spans", () => {
-  const headings = (path) => read(path).split("\n").filter((l) => l.startsWith("#")).map((l) => l.match(/^#+/)[0]);
-  assert.deepEqual(headings("docs/sv/README.md"), headings("README.md"));
-  assert.deepEqual(codeSpans("docs/sv/README.md"), codeSpans("README.md"));
-  const node = (path, pattern) => read(path).match(pattern)?.[1];
-  assert.equal(node("README.md", /Node\.js (\d+) or newer/), "22");
-  assert.equal(node("docs/sv/README.md", /Node\.js (\d+) eller senare/), "22");
-});
-
-test("the site has every page in the navigation, with the link between the languages rewritten", () => {
+test("the site has every page in the navigation", () => {
   inBuild((out) => {
     const built = docsSite(out.slice(root.length + 1));
     assert.equal(built.status, 0, built.stderr);
     const nav = [...read("zensical.toml").matchAll(/\{\s*"[^"]+"\s*=\s*"([^"]+\.md)"\s*\}/g)].map((m) => m[1]);
     assert.ok(nav.length > 0, "zensical.toml has no Markdown navigation destinations");
     for (const page of nav) assert.ok(existsSync(join(out, page)), `${page} is in the navigation but not in the site`);
-    assert.match(readFileSync(join(out, "sv/README.md"), "utf8"), /\]\(\.\.\/index\.md\)/);
-    assert.match(readFileSync(join(out, "index.md"), "utf8"), /\]\(sv\/README\.md\)/);
   });
 });
 
-test("the wiki is English, links the two languages to each other and has no doubled Swedish prefix", () => {
+test("the wiki is Swedish and keeps the sponsor images", () => {
   inBuild((out) => {
     const built = docsSite("--wiki", out.slice(root.length + 1));
     assert.equal(built.status, 0, built.stderr);
     const wiki = (name) => readFileSync(join(out, name), "utf8");
-    assert.ok(existsSync(join(out, "Home.md")) && existsSync(join(out, "Svenska.md")));
-    assert.ok(!existsSync(join(out, "Svenska-Svenska.md")));
-    assert.match(wiki("Home.md"), /\]\(Svenska\)/);
-    assert.match(wiki("Svenska.md"), /\]\(Home\)/);
-    const sidebar = wiki("_Sidebar.md");
-    assert.match(sidebar, /- \[Svenska\]\(Svenska\)/);
-    assert.match(sidebar, /\[Source code on GitHub\]/);
-    assert.doesNotMatch(sidebar + wiki("_Footer.md"), /Källkod|Wikin speglas/);
-    assert.match(wiki("_Footer.md"), /^This wiki is generated from the/);
+    assert.ok(existsSync(join(out, "Home.md")));
+    assert.match(wiki("_Sidebar.md"), /\[Källkod på GitHub\]/);
+    assert.match(wiki("_Footer.md"), /^Wikin genereras från/);
     const sponsorRefs = [...wiki("Home.md").matchAll(/(?:src|srcset)="([^"]*sponsors\/[^"]+)"/g)];
     assert.ok(sponsorRefs.length >= 12, "wiki Home page must retain every sponsor image reference");
     for (const [, ref] of sponsorRefs) {

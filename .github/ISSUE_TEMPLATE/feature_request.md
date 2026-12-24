@@ -1,6 +1,6 @@
 ---
-name: Feature request
-about: Suggest an idea for this project
+name: Funktionsönskemål
+about: Föreslå en idé för projektet
 title: ''
 labels: enhancement
 assignees: DataRunesmith, CampfireQueen
@@ -8,14 +8,14 @@ type: Feature
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**Hänger önskemålet ihop med ett problem? Beskriv det.**
+En tydlig och kort beskrivning av problemet, till exempel: Jag blir alltid frustrerad när [...]
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**Beskriv lösningen du önskar**
+En tydlig och kort beskrivning av vad du vill ska hända.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**Beskriv alternativ du har övervägt**
+En tydlig och kort beskrivning av andra lösningar eller funktioner du har övervägt.
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Övrigt**
+Lägg till annan information eller skärmbilder om önskemålet här.

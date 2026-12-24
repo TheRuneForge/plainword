@@ -55,7 +55,7 @@ test("Windows line endings are removed from imported and saved settings", () => 
 test("a byte order mark is dropped, and a file with unreadable lines is kept", () => {
   inDir((dir) => {
     const file = join(dir, "import.env");
-    writeFileSync(file, "\ufeffPORT=1\n# comment\n\n");
+    writeFileSync(file, "\ufeffPORT=1\n# comment\n  # indented comment\n\n");
     assert.equal(importSettings(dir).status, 0);
     assert.equal(readFileSync(join(dir, "settings.env"), "utf8"), "PORT=1\n");
     for (const content of [Buffer.from("\ufeffPORT=2\n", "utf16le"), "PORT = 2\n"]) {

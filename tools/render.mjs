@@ -70,8 +70,10 @@ const resolveValuesFile = (candidate) => {
     throw new Error("values file must be an existing file inside the repository, working directory, or system temp directory");
   }
   // The file is only returned from inside the check, so nothing outside the roots is ever read.
+  // A values file is never a root directory itself, so a plain prefix test is enough.
   for (const root of valuesRoots) {
-    if (path === root || path.startsWith(root.endsWith(sep) ? root : root + sep)) return path;
+    const prefix = root.endsWith(sep) ? root : root + sep;
+    if (path.startsWith(prefix)) return path;
   }
   throw new Error("values file must resolve inside the repository, working directory, or system temp directory");
 };
