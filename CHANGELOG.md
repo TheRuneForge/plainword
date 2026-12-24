@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/TheRuneForge/plainword/compare/plainword-v1.3.0...plainword-v1.3.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* publicera inte fyndens detaljer i issues ([#172](https://github.com/TheRuneForge/plainword/issues/172)) ([367ffac](https://github.com/TheRuneForge/plainword/commit/367ffac619c0fe1ab8736c45c5521101d8974a66))
+
 ## [1.3.0](https://github.com/TheRuneForge/plainword/compare/plainword-v1.2.1...plainword-v1.3.0) (2026-12-15)
 
 
