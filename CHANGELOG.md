@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/TheRuneForge/plainword/compare/plainword-v1.3.1...plainword-v1.3.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* stäng Docker-utforskaren och kontrollera hemligheter ([#170](https://github.com/TheRuneForge/plainword/issues/170)) ([279f309](https://github.com/TheRuneForge/plainword/commit/279f309735aeedba03d6f1dd4ab24552ebb128f3))
+
 ## [1.3.1](https://github.com/TheRuneForge/plainword/compare/plainword-v1.3.0...plainword-v1.3.1) (2026-12-24)
 
 
