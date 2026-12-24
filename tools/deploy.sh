@@ -17,20 +17,30 @@ case "${1:-}" in
     [ "${1:-}" != - ] || shift
     ;;
   *)
-    [ -f "$1" ] || { echo "No such values file: $1" >&2; exit 1; }
-    values=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+    [ -f "$1" ] || {
+      echo "No such values file: $1" >&2
+      exit 1
+    }
+    directory=$(dirname "$1")
+    file=$(basename "$1")
+    directory=$(cd "${directory}" && pwd)
+    values=${directory}/${file}
     shift
     ;;
 esac
-cd "$(dirname "$0")/.."
+here=$(dirname "$0")
+cd "${here}/.."
 
-if [ "$values" = - ]; then
+if [ "${values}" = - ]; then
   # A name that is not set counts as empty, so only your own values are needed.
   found=
-  for name in $(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' cloudflare.example.env); do
-    if [ -n "$(printenv "$name" || true)" ]; then found=1; else export "$name="; fi
-  done
-  [ -n "$found" ] || {
+  names=$(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' cloudflare.example.env)
+  while read -r name; do
+    if [ -n "$(printenv "${name}" || true)" ]; then found=1; else export "${name}="; fi
+  done <<NAMES
+${names}
+NAMES
+  [ -n "${found}" ] || {
     echo "No values found. Pass a values file, or set the variables named in cloudflare.example.env." >&2
     exit 1
   }
@@ -38,15 +48,15 @@ fi
 
 # The value of a name, from the values file or from the environment.
 value_of() {
-  if [ "$values" = - ]; then
+  if [ "${values}" = - ]; then
     printenv "$1" || true
   else
-    raw=$(sed -n "s/^$1=//p" "$values" | tail -n 1)
+    raw=$(sed -n "s/^$1=//p" "${values}" | tail -n 1)
     # As in tools/render.mjs, @path stands for the contents of that file.
-    case "$raw" in
+    case "${raw}" in
       @/*) tr -d '\r' <"${raw#@}" ;;
-      @*) tr -d '\r' <"$(dirname "$values")/${raw#@}" ;;
-      *) printf '%s\n' "$raw" ;;
+      @*) tr -d '\r' <"$(dirname "${values}")/${raw#@}" ;;
+      *) printf '%s\n' "${raw}" ;;
     esac
   fi
 }
@@ -54,14 +64,14 @@ value_of() {
 # Wrangler takes its own credentials from the environment; a values file may
 # carry them as well.
 for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
-  [ -z "$(printenv "$name" || true)" ] || continue
-  value=$(value_of "$name")
-  [ -z "$value" ] || export "$name=$value"
+  [ -z "$(printenv "${name}" || true)" ] || continue
+  value=$(value_of "${name}")
+  [ -z "${value}" ] || export "${name}=${value}"
 done
 
 dry_run=
 for arg in "$@"; do
-  [ "$arg" != --dry-run ] || dry_run=1
+  [ "${arg}" != --dry-run ] || dry_run=1
 done
 
 if [ ! -d node_modules/wrangler ]; then
@@ -69,8 +79,8 @@ if [ ! -d node_modules/wrangler ]; then
 fi
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-node tools/render.mjs "$values" "$out/app" >/dev/null
-cd "$out/app"
+node tools/render.mjs "${values}" "${out}/app" >/dev/null
+cd "${out}/app"
 
 if [ "${SKIP_DOCS:-}" = 1 ]; then
   :
@@ -80,5 +90,5 @@ else
   echo "python3 3.11.5 or newer with venv and ensurepip was not found; deploying without the documentation under /docs." >&2
 fi
 
-[ -n "$dry_run" ] || npx wrangler d1 migrations apply DB --remote
+[ -n "${dry_run}" ] || npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy "$@"

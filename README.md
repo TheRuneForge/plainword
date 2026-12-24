@@ -19,10 +19,11 @@ Ett GitHub- eller GitLab-konto behövs bara för det sista. För de två första
 ### Docker
 
 ```sh
-ADMIN_TOKEN='en-lång-slumpad-sträng' docker compose up -d
+grep -qs '^ADMIN_TOKEN=.' .env || { t=$(openssl rand -hex 32) && (umask 077; printf '\nADMIN_TOKEN=%s\n' "$t" >> .env); }
+docker compose up -d
 ```
 
-Öppna <http://localhost:8787>. Granskningskön finns på `/admin`; logga in där med token. Databasen sparas i volymen `data`. Sätt `PUBLIC_HOST` för att köra under ett annat värdnamn, och `TURNSTILE_SITE_KEY` och `TURNSTILE_SECRET` för att besökare ska kunna föreslå ord. I stället för att skriva värdena på kommandoraden kan du lägga dem i en fil med namnet `.env` bredvid `compose.yaml`; git ignorerar den.
+Öppna <http://localhost:8787>. Granskningskön finns på `/admin`; logga in där med token. Databasen sparas i volymen `data`. Sätt `PUBLIC_HOST` för att köra under ett annat värdnamn, och `TURNSTILE_SITE_KEY` och `TURNSTILE_SECRET` för att besökare ska kunna föreslå ord. Lägg värdena i filen med namnet `.env` bredvid `compose.yaml`; git ignorerar den. Gränsen för antal förslag är bara pålitlig bakom en omvänd proxy som skriver över huvudet `CF-Connecting-IP` med besökarens adress, eller som skriver över ett annat huvud som du anger i `CLIENT_IP_HEADER`. Utan det, även när porten öppnas direkt, kan en besökare kringgå gränsen.
 
 Porten publiceras bara på den här datorn. För att nå appen från andra datorer sätter du en omvänd proxy med HTTPS framför den; `BIND_ADDRESS=0.0.0.0` publicerar porten okrypterad på alla nätverksgränssnitt, så använd det bara i ett nätverk du litar på. Använd Docker Engine 28.3.3 eller senare; äldre versioner låter andra datorer i samma nätverk nå portar som publicerats på 127.0.0.1.
 

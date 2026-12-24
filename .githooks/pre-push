@@ -2,7 +2,8 @@
 # Blocks a push when the checks that CI also runs fail. Enable it once per clone:
 #   git config core.hooksPath .githooks
 set -eu
-cd "$(git rev-parse --show-toplevel)"
+top=$(git rev-parse --show-toplevel)
+cd "${top}"
 npm test
 sh tools/deploy.sh cloudflare.example.env --dry-run
 node tools/check-addresses.mjs

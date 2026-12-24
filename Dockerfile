@@ -8,12 +8,15 @@ FROM ubuntu:latest@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c
 # apt-get upgrade applies the maintenance and security fixes Ubuntu has published
 # since the base image digest was built.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates libbrotli1 nodejs npm && rm -rf /var/lib/apt/lists/*
+# Basimagens tjänstehanterare pebble används inte, och dess inbyggda Go-bibliotek
+# har kända sårbarheter.
+RUN rm -f /usr/bin/pebble
 WORKDIR /opt/app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN mkdir -p /data && chown ubuntu:ubuntu /data /srv
-USER ubuntu
+USER 1000:1000
 VOLUME /data
 EXPOSE 8787
 # Node asks the app (the image has no curl); the script reads the port the entrypoint wrote
