@@ -4,12 +4,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'zensical.toml'
-      - 'requirements-docs.txt'
-      - 'tools/docs-site.mjs'
   workflow_dispatch:
 
 permissions:
